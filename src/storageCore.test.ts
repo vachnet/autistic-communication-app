@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createStorage, decodeData, encodeData, defaultPreferences, type SavedData } from './storageCore.ts';
 
 const resolve = (name: string) => `file:///current/Documents/${name}`;
-const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false } });
+const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true } });
 test('empty storage provides safe initial values', () => {
   assert.deepEqual(decodeData(null, resolve), { words: [], usage: {}, preferences: defaultPreferences() });
 });
@@ -13,7 +13,7 @@ test('custom cards, frequencies and preferences round-trip with relative filenam
   const decoded = decodeData(raw, resolve);
   assert.equal(decoded.words[0].imageUri, resolve('custom-1.jpg'));
   assert.equal(decoded.words[0].audioUri, resolve('custom-1.m4a'));
-  assert.deepEqual(decoded.preferences, { palette: 'sand', autoSpeak: false });
+  assert.deepEqual(decoded.preferences, { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true });
   assert.equal(decoded.usage['custom-1'], 2);
 });
 test('old absolute iOS media paths rebase and old saves gain default preferences', () => {
@@ -42,6 +42,11 @@ test('unknown palette or invalid sound preferences cannot load', () => {
   for (const preferences of [{ palette: 'missing', autoSpeak: true }, { palette: 'sage', autoSpeak: 1 }, null]) {
     assert.throws(() => decodeData(JSON.stringify({ ...fixture(), preferences }), resolve));
   }
+});
+test('older saved preferences without look or sorting load with calm, fixed defaults', () => {
+  const decoded = decodeData(JSON.stringify({ ...fixture(), preferences: { palette: 'sage', autoSpeak: true } }), resolve);
+  assert.deepEqual(decoded.preferences, { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false });
+  assert.throws(() => decodeData(JSON.stringify({ ...fixture(), preferences: { palette: 'sage', autoSpeak: true, look: 'glass' } }), resolve));
 });
 test('save snapshots cannot be changed by mutating the caller afterwards', async () => {
   const values: string[] = [];

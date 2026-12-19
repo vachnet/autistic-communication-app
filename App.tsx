@@ -5,12 +5,12 @@ import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
 import { STAGES, SEED_WORDS, canFinish, getOptions, type Stage, type Usage, type Word } from './src/domain';
 import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type Session } from './src/session';
-import { PALETTES, SHAPES, layoutFor, type Palette } from './src/design';
+import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
 import { defaultPreferences, type Preferences as PreferenceValues } from './src/storageCore';
 import { loadData, saveData } from './src/storage';
 import { speakWords, stopSpeaking } from './src/playback';
 import { Action, Notice, WordCard } from './src/ui';
-import { ThemeContext } from './src/theme';
+import { ShapeContext, ThemeContext } from './src/theme';
 import AddWord from './src/AddWord';
 import Preferences from './src/Preferences';
 
@@ -37,7 +37,8 @@ function CommunicationApp() {
   const insets = useSafeAreaInsets();
   const layout = layoutFor(width, fontScale, insets.left, insets.right);
   const colors = PALETTES[preferences.palette];
-  const s = createStyles(colors);
+  const shape = shapeFor(preferences.look, Platform.OS);
+  const s = createStyles(colors, shape);
   const audioRun = useRef(0);
   const mounted = useRef(true);
   const list = useRef<FlatList<Word>>(null);
@@ -100,7 +101,7 @@ function CommunicationApp() {
   const reset = () => { stop(); commitSession(initialSession()); };
   const edit = (key: Stage) => { stop(); commitSession(editWord(sessionRef.current, key)); };
   const selected = sentenceWords(selection);
-  const options = getOptions(stage, selection, [...SEED_WORDS, ...custom], usage);
+  const options = getOptions(stage, selection, [...SEED_WORDS, ...custom], usage, preferences.sortByUse);
 
   const header = <>
     <View style={s.brandRow}>
@@ -128,7 +129,7 @@ function CommunicationApp() {
     </View>}
   </>;
 
-  return <ThemeContext.Provider value={colors}>
+  return <ThemeContext.Provider value={colors}><ShapeContext.Provider value={shape}>
     <SafeAreaView style={s.safe}>
       <StatusBar style="dark" />
       <View style={s.container}>
@@ -168,10 +169,9 @@ function CommunicationApp() {
         stop(); setPreferences(next); latestData.current = { ...latestData.current, preferences: next }; persist();
       }} />}
     </SafeAreaView>
-  </ThemeContext.Provider>;
+  </ShapeContext.Provider></ThemeContext.Provider>;
 }
-const shape = Platform.OS === 'ios' ? SHAPES.ios : SHAPES.android;
-const createStyles = (colors: Palette) => StyleSheet.create({
+const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
   container: { flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' },
   scrollContent: { paddingTop: 12, paddingBottom: 28 },

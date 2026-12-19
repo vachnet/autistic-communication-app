@@ -19,7 +19,7 @@ jest.mock('expo-audio', () => ({
   setAudioModeAsync: jest.fn(async () => {}),
 }));
 beforeEach(() => {
-  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true } });
+  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false } });
 });
 afterEach(() => { jest.restoreAllMocks(); });
 async function tapTwice(label: string) {
@@ -49,9 +49,13 @@ test('palette and automatic speech preferences can be changed and saved', async 
   await render(<App />); await screen.findByRole('button', { name: 'ฉัน' });
   await fireEvent.press(screen.getByRole('button', { name: 'ปรับสีและเสียง' }));
   await fireEvent.press(screen.getByRole('button', { name: 'ครีมอุ่น' }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true } }));
-  await fireEvent(screen.getByRole('switch'), 'valueChange', false);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false } }));
+  await fireEvent(screen.getAllByRole('switch')[0], 'valueChange', false);
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false } }));
+  await fireEvent.press(screen.getByRole('button', { name: /นุ่มนวล/ }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false } }));
+  await fireEvent(screen.getAllByRole('switch')[1], 'valueChange', true);
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true } }));
 });
 test('unreadable saved data shows an error and cannot be overwritten', async () => {
   jest.mocked(loadData).mockRejectedValueOnce(new Error('corrupt data'));

@@ -30,10 +30,19 @@ export function contrastRatio(a: string, b: string) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
+export type Look = 'calm' | 'soft';
 export type Shape = { button: number; card: number; compact: number; chip: number; panel: number; border: number; shadow: object };
-/** Material 3 on Android; iOS 26 "Liquid Glass"-style soft capsules and layered translucent surfaces. */
-export const SHAPES: { android: Shape; ios: Shape } = {
-  android: { button: 100, card: 20, compact: 16, chip: 12, panel: 28, border: 1.5, shadow: { elevation: 1 } },
-  ios: { button: 100, card: 30, compact: 22, chip: 100, panel: 34, border: 1,
-    shadow: { shadowColor: '#0B1F1A', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } } },
-};
+const SOFT_SHADOW = { shadowColor: '#0B1F1A', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 };
+/**
+ * "calm": flat, solid, no shadows (default; least visual noise).
+ * "soft": rounder capsules with soft shadows. Material 3 proportions on Android, iOS 26-style proportions on iOS.
+ */
+export function shapeFor(look: Look, os: string): Shape {
+  const ios = os === 'ios';
+  if (look === 'soft') return ios
+    ? { button: 100, card: 30, compact: 22, chip: 100, panel: 34, border: 1, shadow: SOFT_SHADOW }
+    : { button: 100, card: 20, compact: 16, chip: 12, panel: 28, border: 1.5, shadow: SOFT_SHADOW };
+  return ios
+    ? { button: 100, card: 24, compact: 18, chip: 100, panel: 24, border: 1.5, shadow: {} }
+    : { button: 100, card: 16, compact: 12, chip: 12, panel: 20, border: 1.5, shadow: {} };
+}
