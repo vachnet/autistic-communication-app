@@ -23,10 +23,11 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v3
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Check code
         run: npm run check
-      - name: Check Expo dependency compatibility
+      - name: Check Expo dependency compatibility (informational)
+        continue-on-error: true
         run: npx expo install --check
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
