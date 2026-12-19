@@ -29,3 +29,11 @@ export function contrastRatio(a: string, b: string) {
   const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
+
+export type Shape = { button: number; card: number; compact: number; chip: number; panel: number; border: number; shadow: object };
+/** Material 3 on Android; iOS 26 "Liquid Glass"-style soft capsules and layered translucent surfaces. */
+export const SHAPES: { android: Shape; ios: Shape } = {
+  android: { button: 100, card: 20, compact: 16, chip: 12, panel: 28, border: 1.5, shadow: { elevation: 1 } },
+  ios: { button: 100, card: 30, compact: 22, chip: 100, panel: 34, border: 1,
+    shadow: { shadowColor: '#0B1F1A', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } } },
+};

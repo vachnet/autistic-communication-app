@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
 import { STAGES, SEED_WORDS, canFinish, getOptions, type Stage, type Usage, type Word } from './src/domain';
 import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type Session } from './src/session';
-import { PALETTES, layoutFor, type Palette } from './src/design';
+import { PALETTES, SHAPES, layoutFor, type Palette } from './src/design';
 import { defaultPreferences, type Preferences as PreferenceValues } from './src/storageCore';
 import { loadData, saveData } from './src/storage';
 import { speakWords, stopSpeaking } from './src/playback';
@@ -170,6 +170,7 @@ function CommunicationApp() {
     </SafeAreaView>
   </ThemeContext.Provider>;
 }
+const shape = Platform.OS === 'ios' ? SHAPES.ios : SHAPES.android;
 const createStyles = (colors: Palette) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
   container: { flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' },
@@ -177,12 +178,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' },
   brandLabel: { flexGrow: 1, flexShrink: 1 },
   brand: { fontSize: 21, fontWeight: '800', color: colors.ink }, small: { fontSize: 13, color: colors.muted },
-  settings: { backgroundColor: colors.soft, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12, minHeight: 48, justifyContent: 'center' },
+  settings: { backgroundColor: colors.soft, borderRadius: shape.button, paddingHorizontal: 18, borderWidth: shape.border, borderColor: colors.line, paddingVertical: 12, minHeight: 48, justifyContent: 'center' },
   settingsText: { color: colors.primary, fontSize: 14 },
   steps: { flexDirection: 'row', gap: 6, marginBottom: 14, flexWrap: 'wrap' },
-  step: { flexGrow: 1, backgroundColor: colors.soft, padding: 10, borderRadius: 12 }, activeStep: { backgroundColor: colors.primary },
+  step: { flexGrow: 1, backgroundColor: colors.soft, padding: 10, borderRadius: shape.chip }, activeStep: { backgroundColor: colors.primary },
   stepText: { color: colors.muted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  sentenceBox: { padding: 14, borderRadius: 22, backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line },
+  sentenceBox: { padding: 14, borderRadius: shape.panel, backgroundColor: colors.soft, ...shape.shadow, borderWidth: shape.border, borderColor: colors.line },
   caption: { color: colors.muted, fontSize: 13, marginBottom: 10 }, sentenceRow: { gap: 10, alignItems: 'center', minHeight: 74 },
   emptySentence: { color: colors.muted, fontSize: 17, flexShrink: 1 },
   sectionHeader: { marginVertical: 18, gap: 6 }, kicker: { fontSize: 13, color: colors.primary, fontWeight: '700' },

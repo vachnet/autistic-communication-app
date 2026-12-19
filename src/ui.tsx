@@ -1,7 +1,7 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Word } from './domain';
-import type { Palette } from './design';
+import { SHAPES, type Palette } from './design';
 import { useTheme } from './theme';
 
 export function Action({ title, onPress, secondary = false, disabled = false, testID }: {
@@ -34,17 +34,18 @@ export function Notice({ children }: { children: React.ReactNode }) {
   const styles = createStyles(colors);
   return <View accessibilityLiveRegion="polite" style={styles.notice}><Text style={styles.noticeText}>{children}</Text></View>;
 }
+const shape = Platform.OS === 'ios' ? SHAPES.ios : SHAPES.android;
 const createStyles = (colors: Palette) => StyleSheet.create({
-  action: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primary, borderRadius: 18, paddingHorizontal: 22, paddingVertical: 18, minHeight: 60, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
-  secondary: { backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line },
+  action: { borderWidth: shape.border, borderColor: colors.primary, backgroundColor: colors.primary, borderRadius: shape.button, ...shape.shadow, paddingHorizontal: 22, paddingVertical: 18, minHeight: 60, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
+  secondary: { backgroundColor: colors.soft, borderWidth: shape.border, borderColor: colors.line, elevation: 0, shadowOpacity: 0 },
   actionText: { color: colors.onPrimary, fontSize: 19, fontWeight: '700', textAlign: 'center' },
-  card: { flex: 1, minHeight: 160, backgroundColor: colors.surface, borderRadius: 22, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 8 },
-  compact: { flex: 0, minHeight: 96, minWidth: 90, maxWidth: 240, borderRadius: 16, padding: 10 },
+  card: { flex: 1, minHeight: 160, backgroundColor: colors.surface, borderRadius: shape.card, borderWidth: shape.border, borderColor: colors.line, ...shape.shadow, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 8 },
+  compact: { flex: 0, minHeight: 96, minWidth: 90, maxWidth: 240, borderRadius: shape.compact, padding: 10 },
   armed: { borderColor: colors.primary, backgroundColor: colors.selected },
   image: { width: 86, height: 86, borderRadius: 14 },
   smallImage: { width: 44, height: 44, borderRadius: 10 },
   label: { color: colors.ink, fontSize: 23, fontWeight: '700', textAlign: 'center' },
   hint: { color: colors.primary, fontSize: 13, textAlign: 'center' },
-  notice: { backgroundColor: colors.notice, borderRadius: 14, padding: 14, marginVertical: 8 },
+  notice: { backgroundColor: colors.notice, borderRadius: shape.chip === 100 ? 24 : 16, padding: 14, marginVertical: 8 },
   noticeText: { color: colors.noticeInk, fontSize: 16, lineHeight: 25 },
 });
