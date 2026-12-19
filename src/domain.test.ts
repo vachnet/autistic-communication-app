@@ -21,9 +21,11 @@ test('subjects constrain verbs; eating constrains objects; objects constrain mod
   assert.ok(!getOptions('modifier', { ...selection, object: word('ball') }).some((item) => item.id === 'hot'));
 });
 
-test('frequency ordering uses local counts and preserves seed order for ties', () => {
-  const options = getOptions('subject', {}, SEED_WORDS, { father: 8, mother: 8 });
+test('cards keep a fixed order by default; frequency ordering is opt-in and uses local counts and preserves seed order for ties', () => {
+  const options = getOptions('subject', {}, SEED_WORDS, { father: 8, mother: 8 }, true);
   assert.deepEqual(options.slice(0, 3).map((item) => item.id), ['mother', 'father', 'i']);
+  const fixed = getOptions('subject', {}, SEED_WORDS, { father: 8, mother: 8 });
+  assert.deepEqual(fixed.map((item) => item.id), SEED_WORDS.filter((w) => w.stage === 'subject').map((w) => w.id));
   assert.equal(SEED_WORDS[0].id, 'i');
 });
 

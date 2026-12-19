@@ -76,6 +76,7 @@ export function getOptions(
   selection: Selection,
   words: readonly Word[] = SEED_WORDS,
   usage: Usage = {},
+  sortByUse = false,
 ): Word[] {
   const index = STAGES.indexOf(stage);
   const previous = index > 0 ? selection[STAGES[index - 1]] : undefined;
@@ -83,7 +84,7 @@ export function getOptions(
   return words
     .filter((word) => word.stage === stage && (!previous || compatible(previous, word)))
     .map((word, order) => ({ word, order }))
-    .sort((a, b) => (usage[b.word.id] || 0) - (usage[a.word.id] || 0) || a.order - b.order)
+    .sort((a, b) => (sortByUse ? (usage[b.word.id] || 0) - (usage[a.word.id] || 0) : 0) || a.order - b.order)
     .map(({ word }) => word);
 }
 

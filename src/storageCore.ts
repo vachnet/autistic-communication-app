@@ -1,9 +1,10 @@
 import { STAGES, type Word, type Usage } from './domain.ts';
 import { PALETTES, type PaletteId } from './design.ts';
 
-export interface Preferences { palette: PaletteId; autoSpeak: boolean }
+export type Look = 'calm' | 'soft';
+export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number }
 export interface SavedData { words: Word[]; usage: Usage; preferences: Preferences }
-export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true });
+export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7 });
 export const STORAGE_KEY = 'communicate-together:v1';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 function filename(uri: string): string {
@@ -35,6 +36,19 @@ export function decodeData(raw: string | null, resolveMedia: (name: string) => s
       !Object.hasOwn(PALETTES, data.preferences.palette) || typeof data.preferences.autoSpeak !== 'boolean') throw new Error('Invalid preferences');
     preferences.palette = data.preferences.palette as PaletteId;
     preferences.autoSpeak = data.preferences.autoSpeak;
+    if (data.preferences.look !== undefined) {
+      if (data.preferences.look !== 'calm' && data.preferences.look !== 'soft') throw new Error('Invalid preferences');
+      preferences.look = data.preferences.look;
+    }
+    if (data.preferences.volume !== undefined) {
+      const v = data.preferences.volume;
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0.1 || v > 1) throw new Error('Invalid preferences');
+      preferences.volume = v;
+    }
+    if (data.preferences.sortByUse !== undefined) {
+      if (typeof data.preferences.sortByUse !== 'boolean') throw new Error('Invalid preferences');
+      preferences.sortByUse = data.preferences.sortByUse;
+    }
   }
   return { words, usage, preferences };
 }
