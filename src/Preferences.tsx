@@ -26,6 +26,10 @@ export default function Preferences({ value, onChange, onClose, disabled }: {
             onValueChange={autoSpeak => onChange({ ...value, autoSpeak })} />
         </View>
         <Text style={[s.body, { color: colors.muted }]}>เมื่อปิด คุณกดปุ่มพูดเองได้ทุกครั้ง</Text>
+        <Text accessibilityRole="header" style={[s.sub, { color: colors.ink }]}>ระดับเสียง</Text>
+        {([['เบา', 0.4], ['กลาง', 0.7], ['ดัง', 1]] as const).map(([name, level]) => <Action key={name}
+          title={`${value.volume === level ? '✓ ' : ''}${name}`} secondary={value.volume !== level} disabled={disabled}
+          onPress={() => onChange({ ...value, volume: level })} />)}
         <Text accessibilityRole="header" style={[s.sub, { color: colors.ink }]}>หน้าตาของแอป</Text>
         <Action title={`${value.look === 'calm' ? '✓ ' : ''}เรียบ สบายตา (ไม่มีเงา)`} secondary={value.look !== 'calm'} disabled={disabled}
           onPress={() => onChange({ ...value, look: 'calm' })} />

@@ -7,7 +7,7 @@ import { loadData, saveData } from '../src/storage';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-speech', () => ({ getAvailableVoicesAsync: jest.fn(async () => [{ language: 'th-TH' }]) }));
-jest.mock('../src/playback', () => ({ speakWords: jest.fn(async () => {}), stopSpeaking: jest.fn() }));
+jest.mock('../src/playback', () => ({ speakWords: jest.fn(async () => {}), stopSpeaking: jest.fn(), setPlaybackVolume: jest.fn() }));
 jest.mock('../src/storage', () => ({
   loadData: jest.fn(async () => ({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true } })),
   saveData: jest.fn(async () => {}), keepMedia: jest.fn(), deleteMedia: jest.fn(),
@@ -19,7 +19,7 @@ jest.mock('expo-audio', () => ({
   setAudioModeAsync: jest.fn(async () => {}),
 }));
 beforeEach(() => {
-  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false } });
+  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7 } });
 });
 afterEach(() => { jest.restoreAllMocks(); });
 async function tapTwice(label: string) {
@@ -47,15 +47,18 @@ test('a sentence can stop after two words', async () => {
 });
 test('palette and automatic speech preferences can be changed and saved', async () => {
   await render(<App />); await screen.findByRole('button', { name: 'ฉัน' });
-  await fireEvent.press(screen.getByRole('button', { name: 'ปรับสีและเสียง' }));
+  await fireEvent(screen.getByRole('button', { name: 'ปรับสีและเสียง' }), 'longPress');
   await fireEvent.press(screen.getByRole('button', { name: 'ครีมอุ่น' }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7 } }));
   await fireEvent(screen.getAllByRole('switch')[0], 'valueChange', false);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.7 } }));
+  await fireEvent.press(screen.getByRole('button', { name: 'เบา' }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.4 } }));
+  await fireEvent.press(screen.getByRole('button', { name: /กลาง/ }));
   await fireEvent.press(screen.getByRole('button', { name: /นุ่มนวล/ }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false, volume: 0.7 } }));
   await fireEvent(screen.getAllByRole('switch')[1], 'valueChange', true);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.7 } }));
 });
 test('unreadable saved data shows an error and cannot be overwritten', async () => {
   jest.mocked(loadData).mockRejectedValueOnce(new Error('corrupt data'));

@@ -8,7 +8,7 @@ import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type 
 import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
 import { defaultPreferences, type Preferences as PreferenceValues } from './src/storageCore';
 import { loadData, saveData } from './src/storage';
-import { speakWords, stopSpeaking } from './src/playback';
+import { setPlaybackVolume, speakWords, stopSpeaking } from './src/playback';
 import { Action, Notice, WordCard } from './src/ui';
 import { ShapeContext, ThemeContext } from './src/theme';
 import AddWord from './src/AddWord';
@@ -39,6 +39,7 @@ function CommunicationApp() {
   const colors = PALETTES[preferences.palette];
   const shape = shapeFor(preferences.look, Platform.OS);
   const s = createStyles(colors, shape);
+  useEffect(() => { setPlaybackVolume(preferences.volume); }, [preferences.volume]);
   const audioRun = useRef(0);
   const mounted = useRef(true);
   const list = useRef<FlatList<Word>>(null);
@@ -106,9 +107,9 @@ function CommunicationApp() {
   const header = <>
     <View style={s.brandRow}>
       <View style={s.brandLabel}><Text accessibilityRole="header" style={s.brand}>สื่อสารด้วยกัน</Text><Text style={s.small}>ทุกคำของคุณมีความหมาย</Text></View>
-      <Pressable testID="preferences" accessibilityRole="button" accessibilityLabel="ปรับสีและเสียง" onPress={() => {
+      <Pressable testID="preferences" accessibilityRole="button" accessibilityLabel="ปรับสีและเสียง" accessibilityHint="กดค้างไว้เพื่อเปิด สำหรับผู้ปกครอง" delayLongPress={800} onLongPress={() => {
         stop(); commitSession({ ...sessionRef.current, armed: undefined }); setSettingsOpen(true);
-      }} style={s.settings}><Text style={s.settingsText}>ปรับสีและเสียง</Text></Pressable>
+      }} style={s.settings}><Text style={s.settingsText}>ปรับสีและเสียง</Text><Text style={s.settingsHint}>กดค้างเพื่อเปิด</Text></Pressable>
     </View>
     <View style={s.steps}>{STAGES.map((key, i) => <View key={key} style={[s.step, stage === key && !summary && s.activeStep]}>
       <Text style={[s.stepText, stage === key && !summary && { color: colors.onPrimary }]}>{i + 1} · {labels[key]}</Text>
@@ -179,7 +180,7 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   brandLabel: { flexGrow: 1, flexShrink: 1 },
   brand: { fontSize: 21, fontWeight: '800', color: colors.ink }, small: { fontSize: 13, color: colors.muted },
   settings: { backgroundColor: colors.soft, borderRadius: shape.button, paddingHorizontal: 18, borderWidth: shape.border, borderColor: colors.line, paddingVertical: 12, minHeight: 48, justifyContent: 'center' },
-  settingsText: { color: colors.primary, fontSize: 14 },
+  settingsText: { color: colors.primary, fontSize: 14 }, settingsHint: { color: colors.muted, fontSize: 11, textAlign: 'center' },
   steps: { flexDirection: 'row', gap: 6, marginBottom: 14, flexWrap: 'wrap' },
   step: { flexGrow: 1, backgroundColor: colors.soft, padding: 10, borderRadius: shape.chip }, activeStep: { backgroundColor: colors.primary },
   stepText: { color: colors.muted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
