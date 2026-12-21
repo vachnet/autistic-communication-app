@@ -133,3 +133,7 @@ Domain tests do not verify native audio, camera, or accessibility. See [implemen
 ## Data
 
 No backend, account, analytics, or upload function. Camera/microphone permissions are requested when needed. Uninstalling deletes local data. Export, cross-device backup, card deletion, and caregiver-defined semantic relationships are future work.
+
+## Credits
+
+Card pictures are [Twemoji](https://github.com/jdecked/twemoji) graphics, licensed CC-BY 4.0, bundled in `assets/emoji/`.
