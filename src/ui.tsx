@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Word } from './domain';
 import type { Palette, Shape } from './design';
+import { EMOJI_IMAGES } from './emojiImages';
 import { useShape, useTheme } from './theme';
 
 export function Action({ title, onPress, secondary = false, disabled = false, testID }: {
@@ -26,6 +27,7 @@ export function WordCard({ word, armed = false, onPress, compact = false, width,
     accessibilityState={{ selected: armed }} onPress={onPress}
     style={({ pressed }) => [styles.card, compact && styles.compact, armed && styles.armed, width !== undefined && { width, flex: 0 }, pressed && { borderColor: colors.ink }]}>
     {word.imageUri ? <Image source={{ uri: word.imageUri }} style={compact ? styles.smallImage : styles.image} accessibilityIgnoresInvertColors />
+      : EMOJI_IMAGES[word.emoji] ? <Image source={EMOJI_IMAGES[word.emoji]} style={{ width: compact ? 36 : 56, height: compact ? 36 : 56 }} accessibilityIgnoresInvertColors />
       : <Text style={{ fontSize: compact ? 30 : 48 }}>{word.emoji}</Text>}
     {!!word.label && <Text style={[styles.label, compact && { fontSize: 16 }]}>{word.label}</Text>}
     {!compact && <Text style={styles.hint}>{armed ? '✓ แตะอีกครั้งเพื่อเลือก' : word.audioUri ? '♫ ฟังเสียงของฉัน' : 'ฟังเสียง'}</Text>}
