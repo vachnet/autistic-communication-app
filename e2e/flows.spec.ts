@@ -36,6 +36,21 @@ test('tapping a card moves nothing on the screen', async ({ page }) => {
   expect(await boxes()).toEqual(before);
 });
 
+test('without a Thai voice, the advice stays and nothing moves after a tap', async ({ page }) => {
+  await page.addInitScript(() => {
+    speechSynthesis.getVoices = () => [{ name: 'English', lang: 'en-US', voiceURI: 'en', default: true, localService: true } as SpeechSynthesisVoice];
+    speechSynthesis.speak = u => { setTimeout(() => u.onerror?.(new Event('error') as SpeechSynthesisErrorEvent), 20); };
+  });
+  await openApp(page);
+  const advice = page.getByText(/กรุณาติดตั้งเสียงภาษาไทย/);
+  await expect(advice).toBeVisible();
+  const before = await page.getByTestId('word-i').boundingBox();
+  await page.getByTestId('word-i').click();
+  await page.waitForTimeout(300);
+  await expect(advice).toBeVisible();
+  expect(await page.getByTestId('word-i').boundingBox()).toEqual(before);
+});
+
 test('removing a word also removes the words after it', async ({ page }) => {
   await openApp(page);
   for (const id of ['i', 'eat', 'rice']) await pick(page, id);

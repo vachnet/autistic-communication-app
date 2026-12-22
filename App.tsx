@@ -92,7 +92,7 @@ function CommunicationApp() {
     const run = ++audioRun.current;
     setSpeaking(true);
     try { await speakWords(words); }
-    catch { if (mounted.current && run === audioRun.current) setError('เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
+    catch { if (mounted.current && run === audioRun.current) setError(previous => previous || 'เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
     finally { if (mounted.current && run === audioRun.current) setSpeaking(false); }
   };
   const persist = () => {

@@ -22,7 +22,7 @@ export function WordCard({ word, armed = false, onPress, compact = false, width,
   const colors = useTheme();
   const shape = useShape();
   const styles = createStyles(colors, shape);
-  const hint = compact ? '' : armed ? '✓ แตะอีกครั้งเพื่อเลือก' : word.audioUri ? '♫ เสียงของฉัน' : '';
+  const hint = compact ? '' : armed ? '✓ แตะอีกครั้ง' : word.audioUri ? '♫ เสียงของฉัน' : '';
   const name = word.label || `บัตรคำรูปภาพ ${position ?? ''}`;
   return <Pressable testID={`${compact ? 'selected' : 'word'}-${word.id}`} accessibilityRole="button" accessibilityLabel={hint ? `${name} ${hint}` : name}
     accessibilityHint={compact ? 'แตะเพื่อลบคำนี้และเลือกใหม่' : armed ? 'แตะอีกครั้งเพื่อเลือกคำนี้' : 'แตะเพื่อฟังเสียง แล้วแตะอีกครั้งเพื่อเลือก'}
