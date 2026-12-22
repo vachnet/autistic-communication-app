@@ -145,3 +145,9 @@ No backend, account, analytics, or upload function. Camera/microphone permission
 ## Credits
 
 Card pictures are [Twemoji](https://github.com/jdecked/twemoji) graphics, licensed CC-BY 4.0, bundled in `assets/emoji/`.
+
+## License
+
+Open source under the [MIT License](LICENSE). You may use, change and share this code, including commercially. Keep the copyright notice from `LICENSE`, which names this repository: https://github.com/vachnet/autistic-communication-app
+
+The Twemoji pictures are not covered by MIT. They keep their own CC-BY 4.0 license, so credit Twemoji if you reuse them.

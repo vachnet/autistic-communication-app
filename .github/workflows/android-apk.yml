@@ -32,7 +32,14 @@ jobs:
         run: npx expo prebuild --platform android --no-install
       - name: Build standalone preview APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        # Plugin downloads fail now and then; a retry reuses whatever already finished.
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "::warning::Build attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
       - name: Prepare download
         run: |
           mkdir -p artifacts
