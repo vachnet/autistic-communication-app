@@ -22,8 +22,12 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 8. Add a card at the current stage with a camera/library image followed by recorded audio. No typing or adult-only gate is required.
 9. Keep personal media, usage, and preferences on the device across restarts.
 10. Choose one of three muted palettes and optionally disable automatic sentence playback.
+11. Say a feeling (happy, sad, scared, angry, tired, dislikes loud noise) as a complete two-word sentence.
+12. Show 4, 6 or all cards per page, and slow the Thai speech down, from the settings screen.
+13. Back up family cards to one file in a folder you choose, and restore them on another phone. Restoring never replaces existing cards.
+14. Read a short parent guide in the settings screen.
 
-The initial vocabulary contains 40 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
+The initial vocabulary contains 46 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
 
 ## Install an Android APK
 
@@ -120,11 +124,11 @@ For an existing repository, inspect and integrate its history first. Do not forc
 
 `npm run test:e2e` builds the web version and drives it in the installed Google Chrome with Playwright. It checks full sentences by mouse and by keyboard only, focus order, settings, fixed card positions, and every screen at 320, 390 and 1024 px (and every colour theme and look) against the axe WCAG 2.2 A/AA rules. The same tests run on GitHub for every pull request, and `main` is then published as the demo. Automated rules find only part of accessibility problems: screen-reader checks and trials with autistic users are still needed.
 
-`npm test` runs 45 dependency-free tests for vocabulary, session behavior, playback sequencing/cancellation, storage, responsive sizing, and palette contrast. `npm run test:components` runs 17 prepared React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
+`npm test` runs 51 dependency-free tests for vocabulary, session behavior, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 19 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
 
 The latest complete check (25 October 2026) passed full TypeScript checking, all 45 unit tests and all 17 component scenarios. Android JavaScript bundle export also succeeded. Coverage is 100% lines and about 95% branches across the five pure modules measured; this excludes native adapters, React screens and component tests. Native APK builds and rendered emulator screen checks are still unverified. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
 
-Device checks before everyday use:
+Use the [family trial and phone checklist](docs/TRIAL_GUIDE.md) for trials and real devices. Device checks before everyday use:
 
 - Preview and confirm with two separate taps; selecting a different card resets confirmation.
 - Correct stage transitions and downstream clearing when a selected card is removed.
@@ -140,7 +144,7 @@ Domain tests do not verify native audio, camera, or accessibility. See [implemen
 
 ## Data
 
-No backend, account, analytics, or upload function. Camera/microphone permissions are requested when needed. Uninstalling deletes local data. Export, cross-device backup, card deletion, and caregiver-defined semantic relationships are future work.
+No backend, account, analytics, or upload function. Camera/microphone permissions are requested when needed. Uninstalling deletes local data, so back up family cards first. A backup file is not encrypted and contains the photos and recordings: keep it private. Card deletion and caregiver-defined semantic relationships are future work.
 
 ## Credits
 

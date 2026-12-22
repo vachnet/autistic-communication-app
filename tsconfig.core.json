@@ -13,6 +13,7 @@
     "src/session.ts",
     "src/design.ts",
     "src/playbackCore.ts",
-    "src/storageCore.ts"
+    "src/storageCore.ts",
+    "src/backupCore.ts"
   ]
 }

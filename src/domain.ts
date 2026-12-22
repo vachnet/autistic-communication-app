@@ -38,6 +38,13 @@ export const SEED_WORDS: Word[] = [
   { id: 'sleep', label: 'นอน', emoji: '😴', stage: 'verb', accepts: ['human', 'animal'], tags: ['rest'] },
   { id: 'stay', label: 'อยู่', emoji: '📍', stage: 'verb', accepts: ['human', 'animal', 'building'], tags: ['stay'] },
   { id: 'have', label: 'มี', emoji: '👐', stage: 'verb', accepts: ['human', 'building'], tags: ['have'] },
+  // Feelings are whole predicates in Thai ("ฉัน ดีใจ"), so nothing built in follows them.
+  { id: 'happy', label: 'ดีใจ', emoji: '😊', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
+  { id: 'sad', label: 'เสียใจ', emoji: '😢', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
+  { id: 'scared', label: 'กลัว', emoji: '😨', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
+  { id: 'angry', label: 'โกรธ', emoji: '😠', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
+  { id: 'tired', label: 'เหนื่อย', emoji: '😫', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
+  { id: 'too-loud', label: 'ไม่ชอบเสียงดัง', emoji: '🙉', stage: 'verb', accepts: ['human'], tags: ['feeling'] },
 
   { id: 'rice', label: 'ข้าว', emoji: '🍚', stage: 'object', accepts: ['eat', 'want', 'have'], tags: ['food'] },
   { id: 'noodles', label: 'ก๋วยเตี๋ยว', emoji: '🍜', stage: 'object', accepts: ['eat', 'want', 'have'], tags: ['food'] },
@@ -86,6 +93,13 @@ export function getOptions(
     .map((word, order) => ({ word, order }))
     .sort((a, b) => (sortByUse ? (usage[b.word.id] || 0) - (usage[a.word.id] || 0) : 0) || a.order - b.order)
     .map(({ word }) => word);
+}
+
+/** One page of cards in their usual order; size 0 shows them all. An out-of-range page becomes the last one. */
+export function pageOf(options: Word[], size: number, page: number) {
+  const pages = size ? Math.max(1, Math.ceil(options.length / size)) : 1;
+  const current = Math.min(page, pages - 1);
+  return { pages, current, cards: size ? options.slice(current * size, (current + 1) * size) : options };
 }
 
 /** Remove this word and everything depending on it, preserving earlier choices. */

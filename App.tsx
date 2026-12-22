@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
-import { STAGES, SEED_WORDS, canFinish, getOptions, type Stage, type Usage, type Word } from './src/domain';
+import { STAGES, SEED_WORDS, canFinish, getOptions, pageOf, type Stage, type Usage, type Word } from './src/domain';
 import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type Session } from './src/session';
 import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
 import { defaultPreferences, type Preferences as PreferenceValues } from './src/storageCore';
 import { loadData, saveData } from './src/storage';
-import { setPlaybackVolume, speakWords, stopSpeaking } from './src/playback';
-import { Action, Notice, WordCard } from './src/ui';
+import { setPlaybackVolume, setSpeechRate, speakWords, stopSpeaking } from './src/playback';
+import { Action, Notice, WordCard, focusHeading, focusable } from './src/ui';
 import { ShapeContext, ThemeContext } from './src/theme';
 import AddWord from './src/AddWord';
 import Preferences from './src/Preferences';
@@ -19,12 +19,15 @@ const descriptions: Record<Stage, string> = {
   subject: 'เริ่มจากคนหรือสิ่งที่อยากพูดถึง', verb: 'เลือกสิ่งที่อยากทำ',
   object: 'เลือกสิ่งของหรือสถานที่ หรือจบประโยคได้เลย', modifier: 'เพิ่มรายละเอียด หรือจบประโยคได้เลย',
 };
-const focusable = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
 export default function App() { return <SafeAreaProvider><CommunicationApp /></SafeAreaProvider>; }
 function CommunicationApp() {
   const [session, setSession] = useState(initialSession);
   const sessionRef = useRef(session);
-  const commitSession = (next: Session) => { sessionRef.current = next; setSession(next); };
+  const [page, setPage] = useState(0);
+  const commitSession = (next: Session) => {
+    if (next.stage !== sessionRef.current.stage) setPage(0);
+    sessionRef.current = next; setSession(next);
+  };
   const { selection, stage, summary, armed } = session;
   const [custom, setCustom] = useState<Word[]>([]);
   const [usage, setUsage] = useState<Usage>({});
@@ -42,6 +45,7 @@ function CommunicationApp() {
   const shape = shapeFor(preferences.look, Platform.OS);
   const s = createStyles(colors, shape);
   useEffect(() => { setPlaybackVolume(preferences.volume); }, [preferences.volume]);
+  useEffect(() => { setSpeechRate(preferences.speechRate); }, [preferences.speechRate]);
   const audioRun = useRef(0);
   const mounted = useRef(true);
   const list = useRef<FlatList<Word>>(null);
@@ -73,12 +77,10 @@ function CommunicationApp() {
   }, []);
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
-    // The tapped card is gone after a step change: move keyboard/screen-reader focus to the new heading, not to nowhere.
     const screen = `${stage}-${summary}`;
     if (focusedScreen.current === screen || !heading.current) return;
     focusedScreen.current = screen;
-    if (Platform.OS === 'web') (heading.current as unknown as HTMLElement).focus({ preventScroll: true });
-    else AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+    focusHeading(heading.current);
   }, [stage, summary]);
   // On the web a closed dialog must hand focus back to its button (WCAG 2.4.3); native platforms do this themselves.
   const opened = settingsOpen ? 'preferences' : adding ? 'add-word' : undefined;
@@ -87,6 +89,12 @@ function CommunicationApp() {
     return () => document.querySelector<HTMLElement>(`[data-testid="${opened}"]`)?.focus();
   }, [opened]);
 
+  const words = [...SEED_WORDS, ...custom];
+  const addWords = async (added: Word[]) => {
+    const next = { ...latestData.current, words: [...latestData.current.words, ...added] };
+    await saveData(next);
+    latestData.current = next; setCustom(next.words);
+  };
   const stop = () => { audioRun.current++; stopSpeaking(); setSpeaking(false); };
   const play = async (words: Word[]) => {
     const run = ++audioRun.current;
@@ -109,12 +117,15 @@ function CommunicationApp() {
   };
   const choose = (word: Word) => {
     const next = tapWord(sessionRef.current, word);
-    commitSession(next.state);
+    // When no card can follow (feelings), the sentence is complete: do not leave the child on an empty step.
+    const ended = next.confirmed && !getOptions(next.state.stage, next.state.selection, words).length;
+    const state = ended ? finishSentence(next.state) : next.state;
+    commitSession(state);
     if (next.confirmed) {
       stop();
       const counts = { ...latestData.current.usage, [word.id]: (latestData.current.usage[word.id] || 0) + 1 };
       setUsage(counts); latestData.current = { ...latestData.current, usage: counts }; persist();
-      if (next.state.summary && preferences.autoSpeak) void play(next.playback);
+      if (state.summary && preferences.autoSpeak) void play(sentenceWords(state.selection));
     } else if (next.playback.length) void play(next.playback);
   };
   const openSettings = () => {
@@ -123,7 +134,7 @@ function CommunicationApp() {
   const reset = () => { stop(); commitSession(initialSession()); };
   const edit = (key: Stage) => { stop(); commitSession(editWord(sessionRef.current, key)); };
   const selected = sentenceWords(selection);
-  const options = getOptions(stage, selection, [...SEED_WORDS, ...custom], usage, preferences.sortByUse);
+  const { cards, pages, current: currentPage } = pageOf(getOptions(stage, selection, words, usage, preferences.sortByUse), preferences.cardsPerPage, page);
 
   const header = <>
     <View style={s.brandRow}>
@@ -172,13 +183,16 @@ function CommunicationApp() {
               <Action testID="restart-sentence" title="↺ เริ่มประโยคใหม่" secondary onPress={reset} />
             </View>
           </ScrollView> :
-          <FlatList ref={list} key={layout.columns} data={options} numColumns={layout.columns} keyExtractor={word => word.id}
+          <FlatList ref={list} key={layout.columns} data={cards} numColumns={layout.columns} keyExtractor={word => word.id}
             contentContainerStyle={[s.grid, { paddingHorizontal: layout.padding }]}
             columnWrapperStyle={layout.columns > 1 ? { gap: 12 } : undefined}
             ListHeaderComponent={header}
             renderItem={({ item, index }) => <WordCard word={item} width={layout.cardWidth} armed={armed === item.id} onPress={() => choose(item)} position={index + 1} />}
             ListEmptyComponent={<Notice>ยังไม่มีคำที่เข้ากัน คุณเพิ่มบัตรคำใหม่ได้</Notice>}
             ListFooterComponent={<View style={s.footer}>
+              {pages > 1 && <Action testID="more-cards" title={`ดูบัตรอื่น · หน้า ${currentPage + 1} จาก ${pages}`} secondary onPress={() => {
+                stop(); commitSession({ ...sessionRef.current, armed: undefined }); setPage((currentPage + 1) % pages);
+              }} />}
               {speaking && <Action title="■ หยุดเสียง" secondary onPress={stop} />}
               <Action testID="add-word" title="＋ เพิ่มบัตรคำ · รูปและเสียง" secondary disabled={loadFailed} onPress={() => {
                 stop(); commitSession({ ...sessionRef.current, armed: undefined }); setAdding(true);
@@ -188,11 +202,10 @@ function CommunicationApp() {
             </View>} />}
       </View>
       {adding && <AddWord stage={stage} onClose={() => setAdding(false)} onSave={async word => {
-        const next = { ...latestData.current, words: [...latestData.current.words, word] };
-        await saveData(next);
-        latestData.current = next; setCustom(next.words); setAdding(false);
+        await addWords([word]);
+        setPage(Infinity); setAdding(false); // New cards go last: show the page they are on.
       }} />}
-      {settingsOpen && <Preferences value={preferences} disabled={loadFailed} onClose={() => setSettingsOpen(false)} onChange={next => {
+      {settingsOpen && <Preferences value={preferences} words={custom} onRestore={addWords} disabled={loadFailed} onClose={() => setSettingsOpen(false)} onChange={next => {
         stop(); setPreferences(next); latestData.current = { ...latestData.current, preferences: next }; persist();
       }} />}
     </SafeAreaView>

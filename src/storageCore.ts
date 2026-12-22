@@ -2,9 +2,11 @@ import { STAGES, type Word, type Usage } from './domain.ts';
 import { PALETTES, type PaletteId } from './design.ts';
 
 export type Look = 'calm' | 'soft';
-export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number }
+export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number; speechRate: number; cardsPerPage: number }
 export interface SavedData { words: Word[]; usage: Usage; preferences: Preferences }
-export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7 });
+export const SPEECH_RATES = { normal: 0.8, slow: 0.6 };
+export const CARDS_PER_PAGE = [0, 6, 4]; // 0 shows all
+export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: SPEECH_RATES.normal, cardsPerPage: 0 });
 export const STORAGE_KEY = 'communicate-together:v1';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 function filename(uri: string): string {
@@ -48,6 +50,14 @@ export function decodeData(raw: string | null, resolveMedia: (name: string) => s
     if (data.preferences.sortByUse !== undefined) {
       if (typeof data.preferences.sortByUse !== 'boolean') throw new Error('Invalid preferences');
       preferences.sortByUse = data.preferences.sortByUse;
+    }
+    if (data.preferences.speechRate !== undefined) {
+      if (!Object.values(SPEECH_RATES).includes(data.preferences.speechRate as number)) throw new Error('Invalid preferences');
+      preferences.speechRate = data.preferences.speechRate as number;
+    }
+    if (data.preferences.cardsPerPage !== undefined) {
+      if (!CARDS_PER_PAGE.includes(data.preferences.cardsPerPage as number)) throw new Error('Invalid preferences');
+      preferences.cardsPerPage = data.preferences.cardsPerPage as number;
     }
   }
   return { words, usage, preferences };

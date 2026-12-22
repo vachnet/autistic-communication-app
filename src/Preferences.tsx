@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { PALETTES, type PaletteId } from './design';
-import type { Look, Preferences as PreferenceValues } from './storageCore';
+import { CARDS_PER_PAGE, SPEECH_RATES, type Look, type Preferences as PreferenceValues } from './storageCore';
+import { backupCards, restoreCards } from './backup';
+import type { Word } from './domain';
+import Guide from './Guide';
 import { useTheme } from './theme';
-import { Action } from './ui';
+import { Action, Notice, focusHeading, focusable } from './ui';
 
 /** The whole row is the target. The web uses a pressed button because Space does not work on role="switch" there. */
 function Toggle({ label, on, onPress, disabled }: { label: string; on: boolean; onPress: () => void; disabled: boolean }) {
@@ -30,18 +33,59 @@ function Choices<T>({ title, options, value, onPick, disabled }: {
     </View>)}</View>
   </View>;
 }
-export default function Preferences({ value, onChange, onClose, disabled }: {
-  value: PreferenceValues; onChange: (next: PreferenceValues) => void; onClose: () => void; disabled: boolean;
+function Backup({ words, onRestore, disabled, setBusy }: {
+  words: Word[]; onRestore: (words: Word[]) => Promise<void>; disabled: boolean; setBusy: (busy: boolean) => void;
 }) {
   const colors = useTheme();
-  return <Modal aria-label="ปรับให้สบายตา" animationType="none" onRequestClose={onClose}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
-      <ScrollView contentContainerStyle={s.content}>
-        <Text accessibilityRole="header" aria-level={1} style={[s.heading, { color: colors.ink }]}>ปรับให้สบายตา</Text>
+  const [message, setMessage] = useState('');
+  const perform = async (task: () => Promise<string | undefined>, failed: string) => {
+    setBusy(true); setMessage('กำลังทำงาน กรุณารอสักครู่');
+    try { setMessage(await task() ?? ''); } catch { setMessage(failed); } finally { setBusy(false); }
+  };
+  return <View role="group" aria-label="สำรองบัตรคำของครอบครัว">
+    <Text accessibilityRole="header" aria-level={2} style={[s.sub, { color: colors.ink }]}>สำรองบัตรคำของครอบครัว</Text>
+    <Text style={[s.body, { color: colors.muted }]}>ไฟล์สำรองมีรูปและเสียงของครอบครัว ควรเก็บไว้ในที่ส่วนตัว นอกเครื่องนี้</Text>
+    {/* Above the buttons: below them it can be off screen. */}
+    {!!message && <Notice>{message}</Notice>}
+    <Action testID="backup-cards" title={`สำรองบัตรคำ (${words.length} ใบ)`} secondary disabled={disabled || !words.length} onPress={() => void perform(async () => {
+      const saved = await backupCards(words);
+      if (saved === undefined) return undefined;
+      return saved === words.length ? `สำรองแล้ว ${saved} ใบ` : `สำรองได้ ${saved} จาก ${words.length} ใบ เพราะไม่พบรูปหรือเสียงของบัตรที่เหลือ`;
+    }, 'สำรองไม่สำเร็จ ลองเลือกโฟลเดอร์อื่น หรือตรวจสอบพื้นที่ว่าง')} />
+    <Action testID="restore-cards" title="กู้คืนจากไฟล์สำรอง" secondary disabled={disabled} onPress={() => void perform(async () => {
+      const added = await restoreCards(words.map(w => w.id), onRestore);
+      if (added === undefined) return undefined;
+      return added ? `เพิ่มบัตรคำแล้ว ${added} ใบ` : 'บัตรคำในไฟล์นี้มีอยู่ในเครื่องแล้ว';
+    }, 'กู้คืนไม่สำเร็จ ไฟล์อาจไม่สมบูรณ์หรือไม่ใช่ไฟล์สำรองของแอปนี้ บัตรคำเดิมยังอยู่ครบ')} />
+  </View>;
+}
+export default function Preferences({ value, words, onChange, onRestore, onClose, disabled: locked }: {
+  value: PreferenceValues; words: Word[]; onRestore: (words: Word[]) => Promise<void>; onChange: (next: PreferenceValues) => void; onClose: () => void; disabled: boolean;
+}) {
+  const colors = useTheme();
+  const [guide, setGuide] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const disabled = locked || busy; // A setting saved during a restore could overwrite the new cards.
+  const heading = useRef<React.ComponentRef<typeof Text>>(null);
+  const guideSeen = useRef(false);
+  useEffect(() => {
+    if (guide) guideSeen.current = true;
+    else if (guideSeen.current) focusHeading(heading.current);
+  }, [guide]);
+  return <Modal aria-label={guide ? 'คู่มือผู้ปกครอง' : 'ปรับให้สบายตา'} animationType="none" onRequestClose={() => { if (guide) setGuide(false); else if (!busy) onClose(); }}>
+    {/* On iOS a Modal is its own window: without its own provider it gets no insets and slides under the status bar. */}
+    <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
+      {guide ? <ScrollView key="guide" contentContainerStyle={s.content}><Guide onBack={() => setGuide(false)} /></ScrollView> : <ScrollView contentContainerStyle={s.content}>
+        <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={1} style={[s.heading, { color: colors.ink }]}>ปรับให้สบายตา</Text>
         <Choices title="สี" value={value.palette} disabled={disabled} onPick={palette => onChange({ ...value, palette })}
           options={(Object.keys(PALETTES) as PaletteId[]).map(id => [PALETTES[id].name, id] as const)} />
         <Choices title="ระดับเสียง" value={value.volume} disabled={disabled} onPick={volume => onChange({ ...value, volume })}
           options={[['เบา', 0.4], ['กลาง', 0.7], ['ดัง', 1]]} />
+        <Choices title="ความเร็วเสียงพูด" value={value.speechRate} disabled={disabled} onPick={speechRate => onChange({ ...value, speechRate })}
+          options={[['ปกติ', SPEECH_RATES.normal], ['ช้า', SPEECH_RATES.slow]]} />
+        <Text style={[s.body, { color: colors.muted }]}>บัตรคำที่บันทึกเสียงเองเล่นด้วยความเร็วเดิม</Text>
+        <Choices title="จำนวนบัตรคำต่อหน้า" value={value.cardsPerPage} disabled={disabled} onPick={cardsPerPage => onChange({ ...value, cardsPerPage })}
+          options={CARDS_PER_PAGE.map(n => [n ? `${n} ใบ` : 'ทั้งหมด', n] as const)} />
         <Choices<Look> title="หน้าตาของแอป" value={value.look} disabled={disabled} onPick={look => onChange({ ...value, look })}
           options={[['เรียบ (ไม่มีเงา)', 'calm'], ['นุ่มนวล (มีเงา)', 'soft']]} />
         <Toggle label="พูดประโยคอัตโนมัติเมื่อเลือกเสร็จ" on={value.autoSpeak} disabled={disabled}
@@ -50,9 +94,12 @@ export default function Preferences({ value, onChange, onClose, disabled }: {
         <Toggle label="เรียงบัตรคำตามที่ใช้บ่อย" on={value.sortByUse} disabled={disabled}
           onPress={() => onChange({ ...value, sortByUse: !value.sortByUse })} />
         <Text style={[s.body, { color: colors.muted }]}>เมื่อปิด บัตรคำอยู่ที่เดิมทุกครั้ง ช่วยให้จำตำแหน่งได้</Text>
-        <Action title="กลับไปเลือกคำ" onPress={onClose} />
-      </ScrollView>
-    </SafeAreaView>
+        <Action testID="open-guide" title="คู่มือผู้ปกครอง: ใช้บัตรคำอย่างไร" secondary disabled={busy} onPress={() => setGuide(true)} />
+        {/* The web demo does not keep added cards, so there is nothing to back up. */}
+        {Platform.OS !== 'web' && <Backup words={words} onRestore={onRestore} disabled={disabled} setBusy={setBusy} />}
+        <Action title="กลับไปเลือกคำ" disabled={busy} onPress={onClose} />
+      </ScrollView>}
+    </SafeAreaView></SafeAreaProvider>
   </Modal>;
 }
 const s = StyleSheet.create({

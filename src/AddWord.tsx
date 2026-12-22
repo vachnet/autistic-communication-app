@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import type { Stage, Word } from './domain';
@@ -123,7 +123,8 @@ export default function AddWord({ stage, onSave, onClose }: {
   };
 
   return <Modal aria-label="เพิ่มบัตรคำ" animationType="none" onRequestClose={() => { if (!busy && !status.isRecording) onClose(); }}>
-    <SafeAreaView style={s.safe}>
+    {/* On iOS a Modal is its own window: without its own provider it gets no insets and slides under the status bar. */}
+    <SafeAreaProvider><SafeAreaView style={s.safe}>
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.kicker}>บัตรคำของฉัน</Text>
         <Text accessibilityRole="header" aria-level={1} style={s.heading}>{photo ? '2. บันทึกเสียง' : '1. ถ่ายรูป'}</Text>
@@ -145,7 +146,7 @@ export default function AddWord({ stage, onSave, onClose }: {
         {!!error && <Notice>{error}</Notice>}
         <Action title="กลับ" secondary onPress={onClose} disabled={busy || status.isRecording} />
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaView></SafeAreaProvider>
   </Modal>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
