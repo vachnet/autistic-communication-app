@@ -119,8 +119,8 @@ test('cards keep their position after use, and every picture loads', async ({ pa
   await page.getByTestId('selected-cat').click();
   await expect(page.getByTestId('word-i')).toBeVisible();
   expect(await order()).toEqual(before);
-  await expect.poll(() => page.locator('[data-testid^="word-"] img').evaluateAll(all => all.filter(i => !(i as HTMLImageElement).naturalWidth).length)).toBe(0);
-  expect(await page.locator('[data-testid^="word-"] img').count()).toBe(before.length);
+  // Pictures are added to the page a moment after their cards, so wait for every one to be there and loaded.
+  await expect.poll(() => page.locator('[data-testid^="word-"] img').evaluateAll(all => all.filter(i => (i as HTMLImageElement).naturalWidth).length)).toBe(before.length);
 });
 
 for (const colour of ['เขียวอ่อน', 'ครีมอุ่น', 'ฟ้าเทา']) for (const look of ['เรียบ', 'นุ่มนวล']) {
@@ -153,4 +153,49 @@ for (const width of [320, 1280]) test(`landing page is accessible and runs the d
   await expect(page.frameLocator('iframe').getByTestId('word-i')).toBeVisible();
   await page.screenshot({ path: `test-results/shots/landing-${width}.png`, fullPage: true });
   await expectAccessible(page);
+});
+
+test('fewer cards: pages cycle through every card and restart at each step', async ({ page }) => {
+  await openApp(page);
+  const cards = page.locator('[data-testid^="word-"]');
+  const all = await cards.count();
+  await openSettings(page);
+  await page.getByRole('button', { name: '4 ใบ' }).click();
+  await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
+  await expect(cards).toHaveCount(4);
+  const seen = new Set<string | null>();
+  for (let i = 0; i < all / 4; i++) {
+    for (const id of await cards.evaluateAll(els => els.map(e => e.getAttribute('data-testid')))) seen.add(id);
+    await page.getByTestId('more-cards').click();
+  }
+  expect(seen.size).toBe(all);
+  await expect(page.getByTestId('word-i')).toBeVisible();
+  await page.getByTestId('more-cards').click();
+  await pick(page, 'dog');
+  await expect(page.getByTestId('word-eat')).toBeVisible();
+});
+
+test('parent guide: focus moves in and back, Escape returns to settings', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await page.getByTestId('open-guide').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'ใช้บัตรคำกับเด็กอย่างไร' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: HEADING.settings })).toBeFocused();
+});
+
+test('slow speech is used for the next word', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { rates: number[] }).rates = [];
+    speechSynthesis.speak = u => { (window as unknown as { rates: number[] }).rates.push(u.rate); u.onend?.(new Event('end') as SpeechSynthesisEvent); };
+  });
+  await openApp(page);
+  const rate = () => page.evaluate(() => (window as unknown as { rates: number[] }).rates.at(-1));
+  await page.getByTestId('word-i').click();
+  await expect.poll(rate).toBeCloseTo(0.8);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'ช้า' }).click();
+  await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
+  await page.getByTestId('word-i').click();
+  await expect.poll(rate).toBeCloseTo(0.6);
 });

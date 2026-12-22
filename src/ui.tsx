@@ -1,10 +1,17 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Word } from './domain';
 import type { Palette, Shape } from './design';
 import { EMOJI_IMAGES } from './emojiImages';
 import { useShape, useTheme } from './theme';
 
+export const focusable = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
+/** After the screen changes, keyboard and screen-reader focus go to its heading, not to nowhere. */
+export function focusHeading(heading: React.ComponentRef<typeof Text> | null) {
+  if (!heading) return;
+  if (Platform.OS === 'web') (heading as unknown as HTMLElement).focus({ preventScroll: true });
+  else AccessibilityInfo.sendAccessibilityEvent(heading, 'focus');
+}
 export function Action({ title, onPress, secondary = false, disabled = false, selected, testID }: {
   title: string; onPress: () => void; secondary?: boolean; disabled?: boolean; selected?: boolean; testID?: string;
 }) {

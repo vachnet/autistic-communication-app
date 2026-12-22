@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  SEED_WORDS, canFinish, getOptions, removeFrom, selectWord, sentenceText,
+  SEED_WORDS, canFinish, getOptions, pageOf, removeFrom, selectWord, sentenceText,
   type Selection, type Word,
 } from './domain.ts';
 
@@ -62,6 +62,22 @@ test('a stage cannot be selected before its predecessor or bypass semantic rules
 
 test('starter vocabulary has unique IDs, nonempty labels, and a supported stage', () => {
   assert.equal(new Set(SEED_WORDS.map((item) => item.id)).size, SEED_WORDS.length);
-  assert.ok(SEED_WORDS.length >= 30 && SEED_WORDS.length <= 45);
+  assert.ok(SEED_WORDS.length >= 30 && SEED_WORDS.length <= 50);
   assert.ok(SEED_WORDS.every((item) => item.label.trim() && item.emoji));
+});
+
+test('paging shows every card once, in order, and clamps the page', () => {
+  const verbs = getOptions('verb', { subject: word('i') });
+  const pages = Array.from({ length: pageOf(verbs, 4, 0).pages }, (_, i) => pageOf(verbs, 4, i).cards);
+  assert.deepEqual(pages.flat(), verbs);
+  assert.ok(pages.every((cards) => cards.length > 0 && cards.length <= 4));
+  assert.deepEqual(pageOf(verbs, 4, Infinity).cards, pages.at(-1));
+  assert.equal(pageOf(verbs, 0, 0).cards, verbs);
+  assert.equal(pageOf([], 4, 0).pages, 1);
+});
+
+test('feelings make a complete two-word sentence that nothing built in follows', () => {
+  const selection = { subject: word('i'), verb: word('scared') };
+  assert.equal(canFinish(selection), true);
+  assert.deepEqual(getOptions('object', selection), []);
 });

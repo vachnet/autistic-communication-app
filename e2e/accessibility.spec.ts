@@ -9,6 +9,8 @@ const SCREENS = {
   modifier: async page => { await pick(page, 'i'); await pick(page, 'eat'); await pick(page, 'rice'); },
   summary: async page => { await pick(page, 'i'); await pick(page, 'eat'); await page.getByTestId('finish-sentence').click(); },
   settings: openSettings,
+  guide: async page => { await openSettings(page); await page.getByTestId('open-guide').click(); },
+  'few cards': async page => { await openSettings(page); await page.getByRole('button', { name: '4 ใบ' }).click(); await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click(); },
   'add card': async page => { await page.getByTestId('add-word').click(); },
 } satisfies Record<string, (page: import('@playwright/test').Page) => Promise<void>>;
 
