@@ -6,7 +6,7 @@ import { SEED_WORDS } from '../src/domain';
 test('a card exposes its label, confirmation hint, selection and calculated width', async () => {
   const press = jest.fn();
   const view = await render(<WordCard word={SEED_WORDS[0]} armed width={280} onPress={press} />);
-  const card = view.getByRole('button', { name: 'ฉัน' });
+  const card = view.getByRole('button', { name: 'ฉัน ✓ แตะอีกครั้งเพื่อเลือก' });
   expect(card).toBeSelected();
   expect(card).toHaveStyle({ width: 280 });
   expect(view.getByText('✓ แตะอีกครั้งเพื่อเลือก')).toBeTruthy();

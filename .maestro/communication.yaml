@@ -43,7 +43,7 @@ appId: com.communicatetogether.app
       id: restart-sentence
 - tapOn:
     id: restart-sentence
-- tapOn:
+- longPressOn:
     id: preferences
 - assertVisible: ปรับให้สบายตา
 - takeScreenshot: preferences

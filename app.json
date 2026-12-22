@@ -5,6 +5,8 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
+    "web": { "bundler": "metro", "output": "single" },
+    "experiments": { "baseUrl": "/autistic-communication-app/app" },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.communicatetogether.app"

@@ -6,6 +6,7 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, use
 import type { Stage, Word } from './domain';
 import { deleteMedia, keepMedia } from './storage';
 import { speakWords, stopSpeaking } from './playback';
+import { EMOJI_IMAGES } from './emojiImages';
 import { Action, Notice } from './ui';
 import { useTheme } from './theme';
 import type { Palette } from './design';
@@ -121,17 +122,17 @@ export default function AddWord({ stage, onSave, onClose }: {
     finally { if (mounted.current) setPreviewing(false); }
   };
 
-  return <Modal animationType="none" onRequestClose={() => { if (!busy && !status.isRecording) onClose(); }}>
+  return <Modal aria-label="เพิ่มบัตรคำ" animationType="none" onRequestClose={() => { if (!busy && !status.isRecording) onClose(); }}>
     <SafeAreaView style={s.safe}>
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.kicker}>บัตรคำของฉัน</Text>
-        <Text style={s.heading}>{photo ? '2. บันทึกเสียง' : '1. ถ่ายรูป'}</Text>
+        <Text accessibilityRole="header" aria-level={1} style={s.heading}>{photo ? '2. บันทึกเสียง' : '1. ถ่ายรูป'}</Text>
         <Text style={s.body}>ถ่ายรูป แล้วพูดคำที่ต้องการ ไม่ต้องพิมพ์ · บันทึกได้ไม่เกิน 30 วินาที</Text>
-        {photo && <Image source={{ uri: photo }} style={s.photo} />}
-        {!photo && <View style={s.placeholder}><Text style={{ fontSize: 80 }}>📷</Text></View>}
+        {photo && <Image source={{ uri: photo }} style={s.photo} accessible accessibilityRole="image" accessibilityLabel="รูปที่เลือก" />}
+        {!photo && <View style={s.placeholder}><Image source={EMOJI_IMAGES['📷']} style={{ width: 96, height: 96 }} /></View>}
         {!photo ? <>
-          <Action title="📷 ถ่ายรูป" onPress={takePhoto} disabled={busy} />
-          <Action title="▧ เลือกจากคลังภาพ" secondary onPress={choosePhoto} disabled={busy} />
+          <Action title="ถ่ายรูป" onPress={takePhoto} disabled={busy} />
+          <Action title="เลือกจากคลังภาพ" secondary onPress={choosePhoto} disabled={busy} />
         </> : <>
           <Action title={status.isRecording ? '■ หยุดบันทึก' : '● บันทึกเสียง'} onPress={toggleRecord} disabled={busy} />
           {status.isRecording && <Text accessibilityLiveRegion="polite" style={s.body}>กำลังบันทึก · {Math.round(status.durationMillis / 1000)} วินาที</Text>}

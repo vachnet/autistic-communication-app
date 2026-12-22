@@ -41,4 +41,5 @@ export const EMOJI_IMAGES: Record<string, ImageSourcePropType> = {
   '🧑‍🏫': require('../assets/emoji/1f9d1-200d-1f3eb.png'),
   '🧒': require('../assets/emoji/1f9d2.png'),
   '🧸': require('../assets/emoji/1f9f8.png'),
+  '📷': require('../assets/emoji/1f4f7.png'),
 };

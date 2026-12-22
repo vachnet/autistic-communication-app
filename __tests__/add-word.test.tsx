@@ -39,7 +39,7 @@ afterEach(() => { AppState.currentState = originalAppState; });
 test('photo, recording and save screens create a card without typed text', async () => {
   const save = jest.fn(async () => {});
   await render(<AddWord stage="object" onSave={save} onClose={jest.fn()} />);
-  await fireEvent.press(screen.getByRole('button', { name: '📷 ถ่ายรูป' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'ถ่ายรูป' }));
   expect(await screen.findByText('2. บันทึกเสียง')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '● บันทึกเสียง' }));
   await fireEvent.press(await screen.findByRole('button', { name: '■ หยุดบันทึก' }));
@@ -50,14 +50,14 @@ test('photo, recording and save screens create a card without typed text', async
 test('camera denial provides a library alternative', async () => {
   jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValueOnce({ granted: false } as Awaited<ReturnType<typeof ImagePicker.requestCameraPermissionsAsync>>);
   await render(<AddWord stage="subject" onSave={jest.fn()} onClose={jest.fn()} />);
-  await fireEvent.press(screen.getByRole('button', { name: '📷 ถ่ายรูป' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'ถ่ายรูป' }));
   expect(await screen.findByText(/ต้องอนุญาตกล้อง/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: '▧ เลือกจากคลังภาพ' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'เลือกจากคลังภาพ' })).toBeTruthy();
 });
 test('microphone denial never offers to save an incomplete card', async () => {
   jest.mocked(AudioModule.requestRecordingPermissionsAsync).mockResolvedValueOnce({ granted: false } as Awaited<ReturnType<typeof AudioModule.requestRecordingPermissionsAsync>>);
   await render(<AddWord stage="subject" onSave={jest.fn()} onClose={jest.fn()} />);
-  await fireEvent.press(screen.getByRole('button', { name: '▧ เลือกจากคลังภาพ' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'เลือกจากคลังภาพ' }));
   await fireEvent.press(await screen.findByRole('button', { name: '● บันทึกเสียง' }));
   expect(await screen.findByText(/ต้องอนุญาตไมโครโฟน/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: '✓ เพิ่มบัตรคำนี้' })).toBeNull();

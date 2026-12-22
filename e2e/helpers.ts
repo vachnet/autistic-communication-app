@@ -1,0 +1,29 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+
+export const HEADING = { summary: 'นี่คือสิ่งที่ฉันอยากบอก', settings: 'ปรับให้สบายตา' };
+export async function openApp(page: Page) {
+  await page.goto('app/');
+  await expect(page.getByTestId('word-i')).toBeVisible();
+}
+/** First tap listens, second tap confirms. */
+export async function pick(page: Page, id: string) {
+  await page.getByTestId(`word-${id}`).click();
+  await page.getByTestId(`word-${id}`).click();
+  await expect(page.getByTestId(`selected-${id}`).first()).toBeVisible();
+}
+export async function openSettings(page: Page) {
+  await page.getByTestId('preferences').click({ delay: 1000 });
+  await expect(page.getByRole('heading', { name: HEADING.settings })).toBeVisible();
+}
+/** WCAG 2.2 A/AA rules plus axe best practices, page-wide sideways scrolling (1.4.10), and 44px targets (2.5.5). */
+export async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+  expect.soft(violations.map(v => `${v.id}: ${v.help} -> ${v.nodes.map(n => n.html.slice(0, 160)).slice(0, 3).join(' | ')}`)).toEqual([]);
+  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'sideways scroll').toBeLessThanOrEqual(0);
+  const small = await page.evaluate(() => [...document.querySelectorAll('button,[role=button],a[href],[role=switch]')]
+    .map(e => ({ r: ((e.closest('[data-target]') ?? e).getBoundingClientRect()), t: e.getAttribute('aria-label') || e.textContent }))
+    .filter(({ r }) => r.width > 0 && (r.width < 44 || r.height < 44)).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
+  expect.soft(small, 'touch targets under 44px').toEqual([]);
+}

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Communicate Together · สื่อสารด้วยกัน</title>
+<meta name="description" content="Try a free Thai picture-card app that helps autistic children build and speak a sentence.">
+<link rel="icon" href="icon.png">
+<style>
+/* MUI light tokens: primary #1565c0, 8px spacing, 4px radius. */
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#1f1f1f;font:18px/1.6 Roboto,system-ui,"Noto Sans Thai",sans-serif}
+header,main,footer{max-width:1120px;margin:auto;padding:24px}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.25;margin:0 0 8px}
+h2{font-size:1.5rem;margin:0 0 8px}
+p{margin:0 0 16px;max-width:60ch}
+[lang=th]{color:#4a4a4a}
+a{color:#1565c0}
+.hero{display:grid;gap:40px;align-items:center}
+.button{display:inline-block;min-height:48px;padding:10px 24px;text-align:center;margin:0 8px 8px 0;border-radius:4px;border:1px solid #1565c0;font-weight:500;text-decoration:none}
+.contained{background:#1565c0;color:#fff}
+.button:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}
+iframe{display:block;width:100%;max-width:390px;height:720px;max-height:85vh;margin:auto;border:1px solid #757575;border-radius:24px;background:#fff}
+ol,ul{padding-left:24px;margin:0;max-width:60ch}li{margin-bottom:8px}
+section{padding-top:40px}
+.grid{display:grid;gap:32px}
+footer{border-top:1px solid #e0e0e0;margin-top:40px;font-size:16px}
+footer a{display:inline-flex;align-items:center;min-height:48px;margin-right:24px}
+@media(min-width:900px){.hero{grid-template-columns:1fr 390px}.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div>
+      <h1>Communicate Together<br><span lang="th">สื่อสารด้วยกัน</span></h1>
+      <p>A calm picture-card app for autistic children who speak or are learning Thai. Tap pictures, build a sentence, and let the device say it.</p>
+      <p lang="th">แอปบัตรคำภาพสำหรับเด็กออทิสติก แตะรูป ต่อเป็นประโยค แล้วให้เครื่องช่วยพูด</p>
+      <a class="button contained" href="app/">Open full screen · <span lang="th" style="color:inherit;display:inline-block">เปิดเต็มจอ</span></a>
+      <h2 style="margin-top:32px">Try it</h2>
+      <ol>
+        <li>Tap <b lang="th">ฉัน</b> (I) to hear it. Tap it again to choose it.</li>
+        <li>Do the same with <b lang="th">กิน</b> (eat), then <b lang="th">ข้าว</b> (rice).</li>
+        <li>Tap <b lang="th">จบประโยคและพูด</b> to finish and hear “I eat rice”.</li>
+      </ol>
+    </div>
+    <iframe src="app/" title="Live demo of the Communicate Together app (in Thai)" allow="autoplay; camera; microphone"></iframe>
+  </div>
+  <div class="grid">
+    <section>
+      <h2>Made to feel calm</h2>
+      <ul>
+        <li>No flashing, animation, ads, scores or timers.</li>
+        <li>Pictures stay in the same place every time.</li>
+        <li>One tap listens, a second tap chooses, so mistakes are easy to avoid.</li>
+        <li>Colours, volume and style can be changed. Hold the settings button to open them.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Good to know</h2>
+      <ul>
+        <li>This is an early preview. It has not been tested with autistic children yet, and it does not replace a speech therapist.</li>
+        <li>No account and no tracking. The app does not upload your photos or recordings.</li>
+        <li>Spoken words need a Thai voice on your device. Without one, you can still try the pictures.</li>
+        <li>In this web demo, cards you add disappear when you close the page.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/vachnet/autistic-communication-app">Source code on GitHub</a>
+  <a href="https://github.com/jdecked/twemoji">Pictures: Twemoji, CC-BY 4.0</a>
+</footer>
+</body>
+</html>
