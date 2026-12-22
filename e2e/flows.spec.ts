@@ -119,8 +119,8 @@ test('cards keep their position after use, and every picture loads', async ({ pa
   await page.getByTestId('selected-cat').click();
   await expect(page.getByTestId('word-i')).toBeVisible();
   expect(await order()).toEqual(before);
-  await expect.poll(() => page.locator('[data-testid^="word-"] img').evaluateAll(all => all.filter(i => !(i as HTMLImageElement).naturalWidth).length)).toBe(0);
-  expect(await page.locator('[data-testid^="word-"] img').count()).toBe(before.length);
+  // Pictures are added to the page a moment after their cards, so wait for every one to be there and loaded.
+  await expect.poll(() => page.locator('[data-testid^="word-"] img').evaluateAll(all => all.filter(i => (i as HTMLImageElement).naturalWidth).length)).toBe(before.length);
 });
 
 for (const colour of ['เขียวอ่อน', 'ครีมอุ่น', 'ฟ้าเทา']) for (const look of ['เรียบ', 'นุ่มนวล']) {
