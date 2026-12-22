@@ -2,20 +2,28 @@
 
 A React Native + Expo app for Thai picture-based communication, based on the article supplied by the user: [Develop application for autistic students](https://medium.com/@palmmanee28/develop-application-for-autistic-students-a53414c58bf1).
 
+## Try the demo
+
+**[Open the free web demo](https://vachnet.github.io/autistic-communication-app/)** in any modern browser. Nothing to install and no account. Spoken words need a Thai voice on your device.
+
+| Build a sentence | Choose a word | Hear it |
+| --- | --- | --- |
+| ![Home screen with Thai picture cards](docs/images/subject.png) | ![Sentence in progress with a finish button](docs/images/modifier.png) | ![Finished sentence with a speak-again button](docs/images/summary.png) |
+
 ## Source behavior
 
 1. Choose a subject, verb, object, and modifier in sequence.
 2. Tap a card to hear it. Tap the same card again to confirm; there is no fast double-tap deadline.
 3. Advance automatically. Tap a selected card at the top to remove it and dependent words.
 4. Filter built-in choices by semantic tags: a building cannot eat; eating offers food objects.
-5. Finish after subject + verb using the `—` action, or continue to object and modifier.
+5. Finish after subject + verb using the finish button, or continue to object and modifier.
 6. Play the completed sentence once. Replay it or start a new sentence.
-7. Sort cards by local confirmation counts, retaining starter order for ties.
+7. Keep cards in a fixed position. Sorting by local confirmation counts is an optional setting.
 8. Add a card at the current stage with a camera/library image followed by recorded audio. No typing or adult-only gate is required.
 9. Keep personal media, usage, and preferences on the device across restarts.
 10. Choose one of three muted palettes and optionally disable automatic sentence playback.
 
-The initial vocabulary contains 40 curated Thai entries, rather than a verified top-100 list. Bundled cards use emoji illustrations and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
+The initial vocabulary contains 40 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
 
 ## Install an Android APK
 
@@ -26,8 +34,6 @@ After publishing and a successful build:
 3. Open it and allow your browser/file manager to install apps when prompted.
 4. Install and open **สื่อสารด้วยกัน**. Standalone APKs run without a development server.
 5. Install a Thai TTS voice in Android settings for built-in words. Verify airplane-mode playback on the target device. Recorded custom words do not need a TTS voice.
-
-No APK build or GitHub release has been completed in this workspace yet.
 
 ## Development setup
 
@@ -111,6 +117,8 @@ gh repo create OWNER/REPOSITORY --public --source=. --remote=origin --push
 For an existing repository, inspect and integrate its history first. Do not force-push. Verify the remote commit and the resulting APK build independently.
 
 ## Verification
+
+`npm run test:e2e` builds the web version and drives it in the installed Google Chrome with Playwright. It checks full sentences by mouse and by keyboard only, focus order, settings, fixed card positions, and every screen at 320, 390 and 1024 px (and every colour theme and look) against the axe WCAG 2.2 A/AA rules. The same tests run on GitHub for every pull request, and `main` is then published as the demo. Automated rules find only part of accessibility problems: screen-reader checks and trials with autistic users are still needed.
 
 `npm test` runs 45 dependency-free tests for vocabulary, session behavior, playback sequencing/cancellation, storage, responsive sizing, and palette contrast. `npm run test:components` runs 17 prepared React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
 

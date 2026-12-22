@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
@@ -19,6 +19,7 @@ const descriptions: Record<Stage, string> = {
   subject: 'เริ่มจากคนหรือสิ่งที่อยากพูดถึง', verb: 'เลือกสิ่งที่อยากทำ',
   object: 'เลือกสิ่งของหรือสถานที่ หรือจบประโยคได้เลย', modifier: 'เพิ่มรายละเอียด หรือจบประโยคได้เลย',
 };
+const focusable = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
 export default function App() { return <SafeAreaProvider><CommunicationApp /></SafeAreaProvider>; }
 function CommunicationApp() {
   const [session, setSession] = useState(initialSession);
@@ -33,6 +34,7 @@ function CommunicationApp() {
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsAsked, setSettingsAsked] = useState(false);
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const layout = layoutFor(width, fontScale, insets.left, insets.right);
@@ -43,6 +45,8 @@ function CommunicationApp() {
   const audioRun = useRef(0);
   const mounted = useRef(true);
   const list = useRef<FlatList<Word>>(null);
+  const heading = useRef<React.ComponentRef<typeof Text>>(null);
+  const focusedScreen = useRef('subject-false');
   const [speaking, setSpeaking] = useState(false);
   const latestData = useRef({ words: custom, usage, preferences });
   latestData.current = { words: custom, usage, preferences };
@@ -67,14 +71,28 @@ function CommunicationApp() {
     });
     return () => { active = false; mounted.current = false; audioRun.current++; stopSpeaking(); subscription.remove(); };
   }, []);
-  useEffect(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); }, [stage, summary]);
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+    // The tapped card is gone after a step change: move keyboard/screen-reader focus to the new heading, not to nowhere.
+    const screen = `${stage}-${summary}`;
+    if (focusedScreen.current === screen || !heading.current) return;
+    focusedScreen.current = screen;
+    if (Platform.OS === 'web') (heading.current as unknown as HTMLElement).focus({ preventScroll: true });
+    else AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+  }, [stage, summary]);
+  // On the web a closed dialog must hand focus back to its button (WCAG 2.4.3); native platforms do this themselves.
+  const opened = settingsOpen ? 'preferences' : adding ? 'add-word' : undefined;
+  useEffect(() => {
+    if (!opened || Platform.OS !== 'web') return;
+    return () => document.querySelector<HTMLElement>(`[data-testid="${opened}"]`)?.focus();
+  }, [opened]);
 
   const stop = () => { audioRun.current++; stopSpeaking(); setSpeaking(false); };
   const play = async (words: Word[]) => {
     const run = ++audioRun.current;
     setSpeaking(true);
     try { await speakWords(words); }
-    catch { if (mounted.current && run === audioRun.current) setError('เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
+    catch { if (mounted.current && run === audioRun.current) setError(previous => previous || 'เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
     finally { if (mounted.current && run === audioRun.current) setSpeaking(false); }
   };
   const persist = () => {
@@ -99,6 +117,9 @@ function CommunicationApp() {
       if (next.state.summary && preferences.autoSpeak) void play(next.playback);
     } else if (next.playback.length) void play(next.playback);
   };
+  const openSettings = () => {
+    stop(); commitSession({ ...sessionRef.current, armed: undefined }); setSettingsAsked(false); setSettingsOpen(true);
+  };
   const reset = () => { stop(); commitSession(initialSession()); };
   const edit = (key: Stage) => { stop(); commitSession(editWord(sessionRef.current, key)); };
   const selected = sentenceWords(selection);
@@ -106,25 +127,31 @@ function CommunicationApp() {
 
   const header = <>
     <View style={s.brandRow}>
-      <View style={s.brandLabel}><Text accessibilityRole="header" style={s.brand}>สื่อสารด้วยกัน</Text><Text style={s.small}>ทุกคำของคุณมีความหมาย</Text></View>
-      <Pressable testID="preferences" accessibilityRole="button" accessibilityLabel="ปรับสีและเสียง" accessibilityHint="กดค้างไว้เพื่อเปิด สำหรับผู้ปกครอง" delayLongPress={800} onLongPress={() => {
-        stop(); commitSession({ ...sessionRef.current, armed: undefined }); setSettingsOpen(true);
-      }} style={s.settings}><Text style={s.settingsText}>ปรับสีและเสียง</Text><Text style={s.settingsHint}>กดค้างเพื่อเปิด</Text></Pressable>
+      <View style={s.brandLabel}><Text accessibilityRole="header" aria-level={1} style={s.brand}>สื่อสารด้วยกัน</Text><Text style={s.small}>ทุกคำของคุณมีความหมาย</Text></View>
+      <Pressable testID="preferences" accessibilityRole="button" accessibilityState={{ expanded: settingsAsked }} aria-expanded={settingsAsked}
+        delayLongPress={800} onLongPress={openSettings} onPress={() => setSettingsAsked(!settingsAsked)} style={s.settings}><Text style={s.settingsText}>ปรับสีและเสียง</Text><Text style={s.settingsHint}>กดค้างเพื่อเปิด</Text></Pressable>
     </View>
-    <View style={s.steps}>{STAGES.map((key, i) => <View key={key} style={[s.step, stage === key && !summary && s.activeStep]}>
-      <Text style={[s.stepText, stage === key && !summary && { color: colors.onPrimary }]}>{i + 1} · {labels[key]}</Text>
-    </View>)}</View>
-    <View style={s.sentenceBox}>
-      <Text style={s.caption}>ประโยคของฉัน · แตะคำด้านบนเพื่อเลือกใหม่</Text>
-      <ScrollView horizontal contentContainerStyle={s.sentenceRow}>
+    {/* Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead. */}
+    {settingsAsked && <Action testID="open-preferences" title="เปิดหน้าปรับแต่ง (สำหรับผู้ใหญ่)" secondary onPress={openSettings} />}
+    <View role="list" aria-label="ขั้นตอน" style={s.steps}>{STAGES.map((key, i) => {
+      const current = stage === key && !summary;
+      const done = !!selection[key];
+      return <View key={key} role="listitem" aria-current={current ? 'step' : undefined} style={s.step}>
+        <View style={[s.stepBar, (current || done) && { backgroundColor: colors.primary }]} />
+        <Text style={[s.stepText, current && s.currentStep]}>{done ? '✓' : i + 1} {labels[key]}</Text>
+      </View>;
+    })}</View>
+    {!summary && <View style={s.sentenceBox}>
+      {selected.length > 0 && <Text style={s.caption}>ประโยคของฉัน · แตะคำเพื่อเลือกใหม่</Text>}
+      <View style={s.sentenceRow}>
         {selected.length ? selected.map((word, i) => <WordCard key={word.id} word={word} compact onPress={() => edit(word.stage)} position={i + 1} />)
           : <Text style={s.emptySentence}>เลือกคำแรก แล้วมาเล่าเรื่องของคุณกัน</Text>}
-      </ScrollView>
-    </View>
+      </View>
+      {canFinish(selection) && <View style={{ marginTop: 8 }}><Action testID="finish-sentence" title="จบประโยคและพูด" onPress={finish} /></View>}
+    </View>}
     {!!error && <Notice>{error}</Notice>}
     {!summary && <View style={s.sectionHeader}>
-      <Text style={s.kicker}>ขั้นตอน {STAGES.indexOf(stage) + 1} จาก 4</Text>
-      <Text accessibilityRole="header" style={s.heading}>{labels[stage]}</Text>
+      <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>{labels[stage]}</Text>
       <Text style={s.description}>{descriptions[stage]}</Text>
       <Text accessibilityLiveRegion="polite" style={s.instruction}>{armed ? '✓ แตะรูปเดิมอีกครั้งเพื่อเลือก หรือแตะรูปอื่นเพื่อฟัง' : 'แตะรูปเพื่อฟัง · แตะรูปเดิมอีกครั้งเพื่อเลือก'}</Text>
     </View>}
@@ -133,12 +160,12 @@ function CommunicationApp() {
   return <ThemeContext.Provider value={colors}><ShapeContext.Provider value={shape}>
     <SafeAreaView style={s.safe}>
       <StatusBar style="dark" />
-      <View style={s.container}>
+      <View role="main" aria-label="บัตรคำช่วยสื่อสาร" style={s.container}>
         {!loaded ? <ActivityIndicator size="large" accessibilityLabel="กำลังเปิดบัตรคำ" /> : summary ?
           <ScrollView contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
             {header}
             <View style={s.summary}>
-              <Text accessibilityRole="header" style={s.heading}>นี่คือสิ่งที่ฉันอยากบอก</Text>
+              <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>นี่คือสิ่งที่ฉันอยากบอก</Text>
               <Text style={s.description}>แตะฟังอีกครั้งได้เสมอ</Text>
               <View style={s.summaryCards}>{selected.map((word, i) => <WordCard compact key={word.id} word={word} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
               <Action title={speaking ? '■ หยุดเสียง' : '♫ พูดอีกครั้ง'} onPress={() => speaking ? stop() : void play(selected)} />
@@ -152,13 +179,12 @@ function CommunicationApp() {
             renderItem={({ item, index }) => <WordCard word={item} width={layout.cardWidth} armed={armed === item.id} onPress={() => choose(item)} position={index + 1} />}
             ListEmptyComponent={<Notice>ยังไม่มีคำที่เข้ากัน คุณเพิ่มบัตรคำใหม่ได้</Notice>}
             ListFooterComponent={<View style={s.footer}>
-              {canFinish(selection) && <Action testID="finish-sentence" title="— จบประโยคและพูด" onPress={finish} />}
               {speaking && <Action title="■ หยุดเสียง" secondary onPress={stop} />}
               <Action testID="add-word" title="＋ เพิ่มบัตรคำ · รูปและเสียง" secondary disabled={loadFailed} onPress={() => {
                 stop(); commitSession({ ...sessionRef.current, armed: undefined }); setAdding(true);
               }} />
               {selected.length > 0 && <Action title="↺ เริ่มใหม่" secondary onPress={reset} />}
-              <Text style={s.footerNote}>รูปและเสียงของคุณเก็บอยู่ในอุปกรณ์นี้</Text>
+              <Text style={s.footerNote}>{Platform.OS === 'web' ? 'ตัวอย่างบนเว็บ: บัตรคำที่เพิ่มจะหายไปเมื่อปิดหน้านี้' : 'รูปและเสียงของคุณเก็บอยู่ในอุปกรณ์นี้'}</Text>
             </View>} />}
       </View>
       {adding && <AddWord stage={stage} onClose={() => setAdding(false)} onSave={async word => {
@@ -178,19 +204,19 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   scrollContent: { paddingTop: 12, paddingBottom: 28 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' },
   brandLabel: { flexGrow: 1, flexShrink: 1 },
-  brand: { fontSize: 21, fontWeight: '800', color: colors.ink }, small: { fontSize: 13, color: colors.muted },
+  brand: { fontSize: 21, fontWeight: '800', color: colors.ink }, small: { fontSize: 15, color: colors.muted },
   settings: { backgroundColor: colors.soft, borderRadius: shape.button, paddingHorizontal: 18, borderWidth: shape.border, borderColor: colors.line, paddingVertical: 12, minHeight: 48, justifyContent: 'center' },
-  settingsText: { color: colors.primary, fontSize: 14 }, settingsHint: { color: colors.muted, fontSize: 11, textAlign: 'center' },
-  steps: { flexDirection: 'row', gap: 6, marginBottom: 14, flexWrap: 'wrap' },
-  step: { flexGrow: 1, backgroundColor: colors.soft, padding: 10, borderRadius: shape.chip }, activeStep: { backgroundColor: colors.primary },
-  stepText: { color: colors.muted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  settingsText: { color: colors.primary, fontSize: 16, fontWeight: '700', textAlign: 'center' }, settingsHint: { color: colors.muted, fontSize: 14, textAlign: 'center' },
+  steps: { flexDirection: 'row', gap: 6, marginBottom: 14 },
+  step: { flex: 1, gap: 6 }, stepBar: { height: 6, borderRadius: 3, backgroundColor: colors.line },
+  stepText: { color: colors.muted, fontSize: 14, textAlign: 'center' }, currentStep: { color: colors.primary, fontWeight: '800' },
   sentenceBox: { padding: 14, borderRadius: shape.panel, backgroundColor: colors.soft, ...shape.shadow, borderWidth: shape.border, borderColor: colors.line },
-  caption: { color: colors.muted, fontSize: 13, marginBottom: 10 }, sentenceRow: { gap: 10, alignItems: 'center', minHeight: 74 },
+  caption: { color: colors.muted, fontSize: 15, marginBottom: 8 }, sentenceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', minHeight: 60 },
   emptySentence: { color: colors.muted, fontSize: 17, flexShrink: 1 },
-  sectionHeader: { marginVertical: 18, gap: 6 }, kicker: { fontSize: 13, color: colors.primary, fontWeight: '700' },
+  sectionHeader: { marginVertical: 18, gap: 4 },
   heading: { fontSize: 29, color: colors.ink, fontWeight: '800' }, description: { fontSize: 16, color: colors.muted },
-  instruction: { color: colors.primary, fontSize: 14 }, grid: { gap: 12, paddingTop: 12, paddingBottom: 24 },
-  footer: { marginTop: 12, gap: 6 }, footerNote: { color: colors.muted, fontSize: 12, textAlign: 'center', marginVertical: 12 },
+  instruction: { color: colors.primary, fontSize: 16, lineHeight: 26 }, grid: { gap: 12, paddingTop: 12, paddingBottom: 24 },
+  footer: { marginTop: 12, gap: 6 }, footerNote: { color: colors.muted, fontSize: 14, textAlign: 'center', marginVertical: 12 },
   summary: { paddingTop: 26, paddingBottom: 30, gap: 14 },
   summaryCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 12 },
 });

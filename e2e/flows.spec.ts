@@ -1,0 +1,156 @@
+import { expect, test } from '@playwright/test';
+import { HEADING, expectAccessible, openApp, openSettings, pick } from './helpers';
+
+test('mouse: four words make a sentence, then restart', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await openApp(page);
+  for (const id of ['i', 'eat', 'rice']) await pick(page, id);
+  await page.getByTestId('word-hot').click();
+  await page.getByTestId('word-hot').click();
+  await expect(page.getByRole('heading', { name: HEADING.summary })).toBeVisible();
+  for (const id of ['i', 'eat', 'rice', 'hot']) await expect(page.getByTestId(`selected-${id}`)).toBeVisible();
+  await page.getByTestId('restart-sentence').click();
+  await expect(page.getByTestId('word-i')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('one tap only listens; another card moves the confirmation', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('word-i').click();
+  await page.getByTestId('word-dog').click();
+  await expect(page.getByTestId('word-i')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('word-dog')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('selected-i')).toHaveCount(0);
+});
+
+test('tapping a card moves nothing on the screen', async ({ page }) => {
+  await openApp(page);
+  const boxes = () => page.locator('[data-testid^="word-"], [data-testid^="word-"] img').evaluateAll(all => all.map(e => {
+    const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round);
+  }));
+  const before = await boxes();
+  await page.getByTestId('word-i').click();
+  await expect(page.getByTestId('word-i')).toHaveAttribute('aria-pressed', 'true');
+  expect(await boxes()).toEqual(before);
+});
+
+test('without a Thai voice, the advice stays and nothing moves after a tap', async ({ page }) => {
+  await page.addInitScript(() => {
+    speechSynthesis.getVoices = () => [{ name: 'English', lang: 'en-US', voiceURI: 'en', default: true, localService: true } as SpeechSynthesisVoice];
+    speechSynthesis.speak = u => { setTimeout(() => u.onerror?.(new Event('error') as SpeechSynthesisErrorEvent), 20); };
+  });
+  await openApp(page);
+  const advice = page.getByText(/กรุณาติดตั้งเสียงภาษาไทย/);
+  await expect(advice).toBeVisible();
+  const before = await page.getByTestId('word-i').boundingBox();
+  await page.getByTestId('word-i').click();
+  await page.waitForTimeout(300);
+  await expect(advice).toBeVisible();
+  expect(await page.getByTestId('word-i').boundingBox()).toEqual(before);
+});
+
+test('removing a word also removes the words after it', async ({ page }) => {
+  await openApp(page);
+  for (const id of ['i', 'eat', 'rice']) await pick(page, id);
+  await page.getByTestId('selected-eat').click();
+  await expect(page.getByTestId('selected-i')).toBeVisible();
+  await expect(page.getByTestId('selected-rice')).toHaveCount(0);
+  await expect(page.getByTestId('word-eat')).toBeVisible();
+});
+
+test('keyboard only: build a sentence, focus is visible and never lost', async ({ page }) => {
+  await openApp(page);
+  const tabTo = async (id: string) => {
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement?.getAttribute('data-testid')) === id) return;
+    }
+    throw new Error(`Tab never reached ${id}`);
+  };
+  await tabTo('word-i');
+  expect(await page.getByTestId('word-i').evaluate(e => getComputedStyle(e).outlineWidth)).toBe('3px');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Space');
+  await expect(page.getByRole('heading', { name: 'ทำอะไร' })).toBeFocused();
+  await tabTo('word-sleep');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'อะไร / ที่ไหน' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId('finish-sentence')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: HEADING.summary })).toBeFocused();
+});
+
+test('settings gate: one tap does not open; hold or the second button does; Escape returns focus', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('preferences').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('open-preferences').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('preferences')).toBeFocused();
+  await openSettings(page);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('add-word').click();
+  await page.getByRole('button', { name: 'กลับ' }).click();
+  await expect(page.getByTestId('add-word')).toBeFocused();
+});
+
+test('settings survive a reload', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'ฟ้าเทา' }).click();
+  await page.getByRole('button', { name: 'เรียงบัตรคำตามที่ใช้บ่อย' }).click();
+  await page.reload();
+  await expect(page.getByTestId('word-i')).toBeVisible();
+  await openSettings(page);
+  await expect(page.getByRole('button', { name: 'ฟ้าเทา' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'เรียงบัตรคำตามที่ใช้บ่อย' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('cards keep their position after use, and every picture loads', async ({ page }) => {
+  await openApp(page);
+  const order = () => page.locator('[data-testid^="word-"]').evaluateAll(cards => cards.map(c => c.getAttribute('data-testid')));
+  const before = await order();
+  await pick(page, 'cat');
+  await page.getByTestId('selected-cat').click();
+  await expect(page.getByTestId('word-i')).toBeVisible();
+  expect(await order()).toEqual(before);
+  await expect.poll(() => page.locator('[data-testid^="word-"] img').evaluateAll(all => all.filter(i => !(i as HTMLImageElement).naturalWidth).length)).toBe(0);
+  expect(await page.locator('[data-testid^="word-"] img').count()).toBe(before.length);
+});
+
+for (const colour of ['เขียวอ่อน', 'ครีมอุ่น', 'ฟ้าเทา']) for (const look of ['เรียบ', 'นุ่มนวล']) {
+  test(`${colour} + ${look} meets WCAG 2.2 AA`, async ({ page }) => {
+    await openApp(page);
+    await openSettings(page);
+    await page.getByRole('button', { name: colour }).click();
+    await page.getByRole('button', { name: look }).click();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
+    await pick(page, 'i');
+    await page.getByTestId('word-eat').click();
+    await expectAccessible(page);
+  });
+}
+
+test('extra text spacing does not cut text off (WCAG 1.4.12)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await page.addStyleTag({ content: '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' });
+  await pick(page, 'i');
+  const cut = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=listitem],h1,h2')]
+    .filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent));
+  expect(cut).toEqual([]);
+});
+
+for (const width of [320, 1280]) test(`landing page is accessible and runs the demo at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto('');
+  await expect(page.frameLocator('iframe').getByTestId('word-i')).toBeVisible();
+  await page.screenshot({ path: `test-results/shots/landing-${width}.png`, fullPage: true });
+  await expectAccessible(page);
+});

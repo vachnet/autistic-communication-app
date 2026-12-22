@@ -41,23 +41,23 @@ test('subject, verb, object and modifier screens lead to replayable summary and 
 });
 test('a sentence can stop after two words', async () => {
   await render(<App />); await tapTwice('ฉัน'); await tapTwice('นอน');
-  await fireEvent.press(screen.getByRole('button', { name: '— จบประโยคและพูด' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'จบประโยคและพูด' }));
   expect(await screen.findByText('นี่คือสิ่งที่ฉันอยากบอก')).toBeTruthy();
   expect(jest.mocked(speakWords).mock.calls.at(-1)?.[0].map(w => w.id)).toEqual(['i', 'sleep']);
 });
 test('palette and automatic speech preferences can be changed and saved', async () => {
   await render(<App />); await screen.findByRole('button', { name: 'ฉัน' });
-  await fireEvent(screen.getByRole('button', { name: 'ปรับสีและเสียง' }), 'longPress');
+  await fireEvent(screen.getByTestId('preferences'), 'longPress');
   await fireEvent.press(screen.getByRole('button', { name: 'ครีมอุ่น' }));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7 } }));
-  await fireEvent(screen.getAllByRole('switch')[0], 'valueChange', false);
+  await fireEvent.press(screen.getAllByRole('switch')[0]);
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.7 } }));
   await fireEvent.press(screen.getByRole('button', { name: 'เบา' }));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.4 } }));
   await fireEvent.press(screen.getByRole('button', { name: /กลาง/ }));
   await fireEvent.press(screen.getByRole('button', { name: /นุ่มนวล/ }));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false, volume: 0.7 } }));
-  await fireEvent(screen.getAllByRole('switch')[1], 'valueChange', true);
+  await fireEvent.press(screen.getAllByRole('switch')[1]);
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.7 } }));
 });
 test('unreadable saved data shows an error and cannot be overwritten', async () => {
