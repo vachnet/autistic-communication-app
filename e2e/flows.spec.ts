@@ -26,6 +26,7 @@ test('one tap only listens; another card moves the confirmation', async ({ page 
 });
 
 test('tapping a card moves nothing on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 }); // A click scrolls a card that is partly behind the bottom bar.
   await openApp(page);
   const boxes = () => page.locator('[data-testid^="word-"], [data-testid^="word-"] img').evaluateAll(all => all.map(e => {
     const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round);
@@ -37,6 +38,7 @@ test('tapping a card moves nothing on the screen', async ({ page }) => {
 });
 
 test('without a Thai voice, the advice stays and nothing moves after a tap', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 }); // A click scrolls a card that is partly behind the bottom bar.
   await page.addInitScript(() => {
     speechSynthesis.getVoices = () => [{ name: 'English', lang: 'en-US', voiceURI: 'en', default: true, localService: true } as SpeechSynthesisVoice];
     speechSynthesis.speak = u => { setTimeout(() => u.onerror?.(new Event('error') as SpeechSynthesisErrorEvent), 20); };
@@ -382,4 +384,13 @@ test('changing tabs keeps the unfinished sentence', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'พักก่อนได้' })).toBeFocused();
   await page.getByTestId('tab-talk').click();
   await expect(page.getByTestId('selected-i')).toBeVisible();
+});
+
+for (const height of [568, 844]) test(`the speak button is on screen for a four-word sentence at ${height}px height`, async ({ page }) => {
+  await page.setViewportSize({ width: height < 600 ? 320 : 390, height });
+  await openApp(page);
+  for (const id of ['i', 'eat', 'rice', 'hot']) await pick(page, id);
+  const button = (await page.getByRole('button', { name: /พูดอีกครั้ง|หยุดเสียง/ }).boundingBox())!;
+  const nav = (await page.getByRole('navigation').boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(nav.y);
 });

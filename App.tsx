@@ -221,9 +221,9 @@ function CommunicationApp() {
             {header}
             <View style={s.summary}>
               <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>นี่คือสิ่งที่ฉันอยากบอก</Text>
-              <Text style={s.description}>แตะฟังอีกครั้งได้เสมอ</Text>
-              <View style={s.summaryCards}>{selected.map((word, i) => <WordCard key={word.id} word={word} chosen armed={spokenId === word.id} width={summaryWidth} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
+              {/* Above the cards: below them it is off screen for longer sentences. */}
               <Action title={speaking ? '■ หยุดเสียง' : '♫ พูดอีกครั้ง'} onPress={() => speaking ? stop() : void play(selected)} />
+              <View style={s.summaryCards}>{selected.map((word, i) => <WordCard key={word.id} word={word} chosen armed={spokenId === word.id} width={summaryWidth} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
               <Action testID="save-sentence" title={saved ? '★ เก็บประโยคนี้แล้ว' : '☆ เก็บประโยคนี้ไว้'} selected={saved} secondary
                 onPress={() => update({ phrases: saved ? phrases.filter(phrase => phrase.join() !== phraseId) : [...phrases, selected.map(w => w.id)] })} />
               <Action testID="restart-sentence" title="↺ เริ่มประโยคใหม่" secondary onPress={reset} />
@@ -290,7 +290,7 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   sectionHeader: { marginVertical: 8, gap: 4 },
   headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 12 },
   reserved: { opacity: 0 }, // keeps the button's space, so the cards do not move when it appears
-  heading: { fontSize: 29, color: colors.ink, fontWeight: '800' }, description: { fontSize: 16, color: colors.muted },
+  heading: { fontSize: 29, color: colors.ink, fontWeight: '800' },
   instruction: { color: colors.primary, fontSize: 16, lineHeight: 26 }, grid: { gap: 12, paddingTop: 12, paddingBottom: 24 },
   footer: { marginTop: 12, gap: 6 }, footerNote: { color: colors.muted, fontSize: 14, textAlign: 'center', marginVertical: 12 },
   phrases: { gap: 8, marginVertical: 12 }, phrasesTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },

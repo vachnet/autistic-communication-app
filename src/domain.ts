@@ -51,7 +51,7 @@ export const SEED_WORDS: Word[] = [
   { id: 'like', label: 'ชอบ', emoji: '👍', stage: 'verb', accepts: ['human', 'animal'], tags: ['want'] },
   { id: 'dislike', label: 'ไม่ชอบ', emoji: '👎', stage: 'verb', accepts: ['human', 'animal'], tags: ['want'] },
   { id: 'refuse', label: 'ไม่เอา', emoji: '🙅', stage: 'verb', accepts: ['human'], tags: ['want'] },
-  { id: 'hurt', label: 'ปวด', emoji: '😣', stage: 'verb', accepts: ['human'], tags: ['pain'] },
+  { id: 'hurt', label: 'ปวด', emoji: '🤕', stage: 'verb', accepts: ['human'], tags: ['pain'] },
 
   { id: 'rice', label: 'ข้าว', emoji: '🍚', stage: 'object', accepts: ['eat', 'want', 'have'], tags: ['food'] },
   { id: 'noodles', label: 'ก๋วยเตี๋ยว', emoji: '🍜', stage: 'object', accepts: ['eat', 'want', 'have'], tags: ['food'] },
@@ -69,7 +69,7 @@ export const SEED_WORDS: Word[] = [
   { id: 'book', label: 'หนังสือ', emoji: '📚', stage: 'object', accepts: ['read', 'want', 'have'], tags: ['book'] },
   { id: 'bed', label: 'บนเตียง', emoji: '🛏️', stage: 'object', accepts: ['rest'], tags: ['place'] },
   // Nothing built in follows a body part, so choosing one completes the sentence.
-  { id: 'head', label: 'หัว', emoji: '🤕', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'head', label: 'หัว', emoji: '😣', stage: 'object', accepts: ['pain'], tags: ['body'] },
   { id: 'stomach', label: 'ท้อง', emoji: '🤢', stage: 'object', accepts: ['pain'], tags: ['body'] },
   { id: 'tooth', label: 'ฟัน', emoji: '🦷', stage: 'object', accepts: ['pain'], tags: ['body'] },
   { id: 'ear', label: 'หู', emoji: '👂', stage: 'object', accepts: ['pain'], tags: ['body'] },
