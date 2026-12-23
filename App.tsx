@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
@@ -9,16 +9,12 @@ import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/d
 import { defaultPreferences, type Preferences as PreferenceValues } from './src/storageCore';
 import { loadData, saveData } from './src/storage';
 import { setPlaybackVolume, setSpeechRate, speakWords, stopSpeaking } from './src/playback';
-import { Action, Notice, WordCard, focusHeading, focusable } from './src/ui';
-import { ShapeContext, ThemeContext } from './src/theme';
+import { Action, FadeIn, Notice, WordCard, focusHeading, focusable } from './src/ui';
+import { MotionContext, ShapeContext, ThemeContext } from './src/theme';
 import AddWord from './src/AddWord';
 import Preferences from './src/Preferences';
 
 const labels: Record<Stage, string> = { subject: 'ใคร', verb: 'ทำอะไร', object: 'อะไร / ที่ไหน', modifier: 'แบบไหน' };
-const descriptions: Record<Stage, string> = {
-  subject: 'เริ่มจากคนหรือสิ่งที่อยากพูดถึง', verb: 'เลือกสิ่งที่อยากทำ',
-  object: 'เลือกสิ่งของหรือสถานที่ หรือจบประโยคได้เลย', modifier: 'เพิ่มรายละเอียด หรือจบประโยคได้เลย',
-};
 export default function App() { return <SafeAreaProvider><CommunicationApp /></SafeAreaProvider>; }
 function CommunicationApp() {
   const [session, setSession] = useState(initialSession);
@@ -41,6 +37,8 @@ function CommunicationApp() {
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const layout = layoutFor(width, fontScale, insets.left, insets.right);
+  // Two finished words side by side even on a narrow phone, so the sentence is seen whole; large text still gets full width.
+  const summaryWidth = layout.columns > 1 || fontScale > 1.2 ? layout.cardWidth : (layout.contentWidth - 12) / 2;
   const colors = PALETTES[preferences.palette];
   const shape = shapeFor(preferences.look, Platform.OS);
   const s = createStyles(colors, shape);
@@ -52,6 +50,13 @@ function CommunicationApp() {
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const focusedScreen = useRef('subject-false');
   const [speaking, setSpeaking] = useState(false);
+  const [spokenId, setSpokenId] = useState<string>();
+  const [reduceMotion, setReduceMotion] = useState(true);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => subscription.remove();
+  }, []);
   const latestData = useRef({ words: custom, usage, preferences });
   latestData.current = { words: custom, usage, preferences };
 
@@ -69,7 +74,7 @@ function CommunicationApp() {
     }).catch(() => {});
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
-        audioRun.current++; stopSpeaking(); setSpeaking(false);
+        audioRun.current++; stopSpeaking(); setSpeaking(false); setSpokenId(undefined);
         commitSession({ ...sessionRef.current, armed: undefined });
       }
     });
@@ -95,13 +100,13 @@ function CommunicationApp() {
     await saveData(next);
     latestData.current = next; setCustom(next.words);
   };
-  const stop = () => { audioRun.current++; stopSpeaking(); setSpeaking(false); };
+  const stop = () => { audioRun.current++; stopSpeaking(); setSpeaking(false); setSpokenId(undefined); };
   const play = async (words: Word[]) => {
     const run = ++audioRun.current;
     setSpeaking(true);
-    try { await speakWords(words); }
+    try { await speakWords(words, word => { if (mounted.current && run === audioRun.current) setSpokenId(word.id); }); }
     catch { if (mounted.current && run === audioRun.current) setError(previous => previous || 'เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
-    finally { if (mounted.current && run === audioRun.current) setSpeaking(false); }
+    finally { if (mounted.current && run === audioRun.current) { setSpeaking(false); setSpokenId(undefined); } }
   };
   const persist = () => {
     if (loadFailed) return;
@@ -144,31 +149,30 @@ function CommunicationApp() {
     </View>
     {/* Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead. */}
     {settingsAsked && <Action testID="open-preferences" title="เปิดหน้าปรับแต่ง (สำหรับผู้ใหญ่)" secondary onPress={openSettings} />}
-    <View role="list" aria-label="ขั้นตอน" style={s.steps}>{STAGES.map((key, i) => {
-      const current = stage === key && !summary;
-      const done = !!selection[key];
-      return <View key={key} role="listitem" aria-current={current ? 'step' : undefined} style={s.step}>
-        <View style={[s.stepBar, (current || done) && { backgroundColor: colors.primary }]} />
-        <Text style={[s.stepText, current && s.currentStep]}>{done ? '✓' : i + 1} {labels[key]}</Text>
-      </View>;
-    })}</View>
-    {!summary && <View style={s.sentenceBox}>
-      {selected.length > 0 && <Text style={s.caption}>ประโยคของฉัน · แตะคำเพื่อเลือกใหม่</Text>}
-      <View style={s.sentenceRow}>
-        {selected.length ? selected.map((word, i) => <WordCard key={word.id} word={word} compact onPress={() => edit(word.stage)} position={i + 1} />)
-          : <Text style={s.emptySentence}>เลือกคำแรก แล้วมาเล่าเรื่องของคุณกัน</Text>}
-      </View>
-      {canFinish(selection) && <View style={{ marginTop: 8 }}><Action testID="finish-sentence" title="จบประโยคและพูด" onPress={finish} /></View>}
-    </View>}
+    {/* Steps and sentence are one strip of four places, so the cards below stay put as the sentence grows. */}
+    {!summary && <>
+      <Text style={s.caption}>ประโยคของฉัน{selected.length > 0 && ' · แตะคำเพื่อเลือกใหม่'}</Text>
+      <View role="list" aria-label="ประโยคของฉัน" style={s.strip}>{STAGES.map((key, i) => {
+        const word = selection[key];
+        const current = stage === key;
+        return <View key={key} role="listitem" aria-current={current ? 'step' : undefined} style={[s.slot, { flexBasis: 64 * Math.max(1, fontScale) }]}>
+          {word ? <FadeIn key={word.id}><WordCard word={word} chosen compact onPress={() => edit(key)} position={i + 1} /></FadeIn>
+            : <View style={[s.place, current && s.currentPlace]} />}
+          <Text style={[s.stepText, current && s.currentStep]}>{word ? '✓' : i + 1} {labels[key]}</Text>
+        </View>;
+      })}</View>
+    </>}
     {!!error && <Notice>{error}</Notice>}
     {!summary && <View style={s.sectionHeader}>
-      <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>{labels[stage]}</Text>
-      <Text style={s.description}>{descriptions[stage]}</Text>
+      <View style={s.headingRow}>
+        <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>{labels[stage]}</Text>
+        {canFinish(selection) && <Action testID="finish-sentence" title="♫ พูดเลย" onPress={finish} />}
+      </View>
       <Text accessibilityLiveRegion="polite" style={s.instruction}>{armed ? '✓ แตะรูปเดิมอีกครั้งเพื่อเลือก หรือแตะรูปอื่นเพื่อฟัง' : 'แตะรูปเพื่อฟัง · แตะรูปเดิมอีกครั้งเพื่อเลือก'}</Text>
     </View>}
   </>;
 
-  return <ThemeContext.Provider value={colors}><ShapeContext.Provider value={shape}>
+  return <ThemeContext.Provider value={colors}><ShapeContext.Provider value={shape}><MotionContext.Provider value={preferences.motion && !reduceMotion}>
     <SafeAreaView style={s.safe}>
       <StatusBar style="dark" />
       <View role="main" aria-label="บัตรคำช่วยสื่อสาร" style={s.container}>
@@ -178,7 +182,7 @@ function CommunicationApp() {
             <View style={s.summary}>
               <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>นี่คือสิ่งที่ฉันอยากบอก</Text>
               <Text style={s.description}>แตะฟังอีกครั้งได้เสมอ</Text>
-              <View style={s.summaryCards}>{selected.map((word, i) => <WordCard compact key={word.id} word={word} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
+              <View style={s.summaryCards}>{selected.map((word, i) => <WordCard key={word.id} word={word} chosen armed={spokenId === word.id} width={summaryWidth} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
               <Action title={speaking ? '■ หยุดเสียง' : '♫ พูดอีกครั้ง'} onPress={() => speaking ? stop() : void play(selected)} />
               <Action testID="restart-sentence" title="↺ เริ่มประโยคใหม่" secondary onPress={reset} />
             </View>
@@ -187,7 +191,7 @@ function CommunicationApp() {
             contentContainerStyle={[s.grid, { paddingHorizontal: layout.padding }]}
             columnWrapperStyle={layout.columns > 1 ? { gap: 12 } : undefined}
             ListHeaderComponent={header}
-            renderItem={({ item, index }) => <WordCard word={item} width={layout.cardWidth} armed={armed === item.id} onPress={() => choose(item)} position={index + 1} />}
+            renderItem={({ item, index }) => <FadeIn><WordCard word={item} width={layout.cardWidth} armed={armed === item.id} onPress={() => choose(item)} position={index + 1} /></FadeIn>}
             ListEmptyComponent={<Notice>ยังไม่มีคำที่เข้ากัน คุณเพิ่มบัตรคำใหม่ได้</Notice>}
             ListFooterComponent={<View style={s.footer}>
               {pages > 1 && <Action testID="more-cards" title={`ดูบัตรอื่น · หน้า ${currentPage + 1} จาก ${pages}`} secondary onPress={() => {
@@ -209,7 +213,7 @@ function CommunicationApp() {
         stop(); setPreferences(next); latestData.current = { ...latestData.current, preferences: next }; persist();
       }} />}
     </SafeAreaView>
-  </ShapeContext.Provider></ThemeContext.Provider>;
+  </MotionContext.Provider></ShapeContext.Provider></ThemeContext.Provider>;
 }
 const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
@@ -220,16 +224,16 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   brand: { fontSize: 21, fontWeight: '800', color: colors.ink }, small: { fontSize: 15, color: colors.muted },
   settings: { backgroundColor: colors.soft, borderRadius: shape.button, paddingHorizontal: 18, borderWidth: shape.border, borderColor: colors.line, paddingVertical: 12, minHeight: 48, justifyContent: 'center' },
   settingsText: { color: colors.primary, fontSize: 16, fontWeight: '700', textAlign: 'center' }, settingsHint: { color: colors.muted, fontSize: 14, textAlign: 'center' },
-  steps: { flexDirection: 'row', gap: 6, marginBottom: 14 },
-  step: { flex: 1, gap: 6 }, stepBar: { height: 6, borderRadius: 3, backgroundColor: colors.line },
+  caption: { color: colors.muted, fontSize: 15, marginBottom: 8 },
+  strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, slot: { flexGrow: 1, flexShrink: 1, gap: 6 },
+  place: { minHeight: 96, borderRadius: shape.compact, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line },
+  currentPlace: { borderWidth: 3, borderStyle: 'solid', borderColor: colors.primary, backgroundColor: colors.selected },
   stepText: { color: colors.muted, fontSize: 14, textAlign: 'center' }, currentStep: { color: colors.primary, fontWeight: '800' },
-  sentenceBox: { padding: 14, borderRadius: shape.panel, backgroundColor: colors.soft, ...shape.shadow, borderWidth: shape.border, borderColor: colors.line },
-  caption: { color: colors.muted, fontSize: 15, marginBottom: 8 }, sentenceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', minHeight: 60 },
-  emptySentence: { color: colors.muted, fontSize: 17, flexShrink: 1 },
-  sectionHeader: { marginVertical: 18, gap: 4 },
+  sectionHeader: { marginVertical: 8, gap: 4 },
+  headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 12, minHeight: 72 },
   heading: { fontSize: 29, color: colors.ink, fontWeight: '800' }, description: { fontSize: 16, color: colors.muted },
   instruction: { color: colors.primary, fontSize: 16, lineHeight: 26 }, grid: { gap: 12, paddingTop: 12, paddingBottom: 24 },
   footer: { marginTop: 12, gap: 6 }, footerNote: { color: colors.muted, fontSize: 14, textAlign: 'center', marginVertical: 12 },
   summary: { paddingTop: 26, paddingBottom: 30, gap: 14 },
-  summaryCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 12 },
+  summaryCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginVertical: 12 },
 });

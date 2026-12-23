@@ -27,11 +27,12 @@ function harness(overrides: Partial<PlaybackAdapter> = {}) {
   return { controller: createPlayback(adapter), spoken, completions, failures, events, timers };
 }
 test('sentence audio is sequential and never repeats after completion', async () => {
-  const h = harness(); const result = h.controller.play([word('i'), word('sleep')]);
-  await flush(); assert.deepEqual(h.spoken, ['ฉัน']);
+  const shown: string[] = [];
+  const h = harness(); const result = h.controller.play([word('i'), word('sleep')], w => shown.push(w.id));
+  await flush(); assert.deepEqual(h.spoken, ['ฉัน']); assert.deepEqual(shown, ['i']);
   h.completions[0](); await flush(); assert.deepEqual(h.spoken, ['ฉัน', 'นอน']);
   h.completions[1](); await result; await flush();
-  assert.equal(h.spoken.length, 2); assert.equal(h.timers.size, 0);
+  assert.equal(h.spoken.length, 2); assert.equal(h.timers.size, 0); assert.deepEqual(shown, ['i', 'sleep']);
 });
 test('cancel resolves current playback and never starts remaining words', async () => {
   const h = harness(); const result = h.controller.play([word('i'), word('sleep')]);

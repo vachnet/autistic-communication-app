@@ -26,6 +26,8 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 12. Show 4, 6 or all cards per page, and slow the Thai speech down, from the settings screen.
 13. Back up family cards to one file in a folder you choose, and restore them on another phone. Restoring never replaces existing cards.
 14. Read a short parent guide in the settings screen.
+15. Fill four fixed places as the sentence grows, so the cards below never move. The finished sentence shows large cards and marks each word while it is spoken.
+16. New pictures fade in softly. This is the only motion; it follows the device's reduced-motion setting and can be turned off in settings.
 
 The initial vocabulary contains 46 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
 

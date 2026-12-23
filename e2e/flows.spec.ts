@@ -76,7 +76,7 @@ test('keyboard only: build a sentence, focus is visible and never lost', async (
   await tabTo('word-sleep');
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'อะไร / ที่ไหน' })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
   await expect(page.getByTestId('finish-sentence')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: HEADING.summary })).toBeFocused();
@@ -198,4 +198,56 @@ test('slow speech is used for the next word', async ({ page }) => {
   await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
   await page.getByTestId('word-i').click();
   await expect.poll(rate).toBeCloseTo(0.6);
+});
+
+for (const width of [320, 390, 1024]) test(`cards stay at the same height through all four steps at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await openApp(page);
+  const top = async () => Math.round((await page.locator('[data-testid^="word-"]').first().boundingBox())!.y);
+  const tops = [await top()];
+  for (const id of ['i', 'eat', 'noodles']) { await pick(page, id); await page.evaluate(() => scrollTo(0, 0)); tops.push(await top()); }
+  expect(new Set(tops).size, tops.join()).toBe(1);
+});
+
+test('the summary marks each word while it is spoken, then nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    speechSynthesis.speak = u => { setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 400); };
+  });
+  await openApp(page);
+  await pick(page, 'i');
+  await pick(page, 'scared');
+  const border = (id: string) => page.getByTestId(`selected-${id}`).evaluate(e => getComputedStyle(e).borderTopWidth);
+  for (const id of ['i', 'scared']) await expect.poll(() => border(id), { intervals: [50] }).toBe('3px');
+  expect(await border('i')).not.toBe('3px');
+  await expect.poll(() => border('scared')).not.toBe('3px');
+});
+
+test.describe('motion', () => {
+  /** Lowest opacity seen on any card wrapper after choosing a word. */
+  const lowest = async (page: import('@playwright/test').Page) => {
+    await page.evaluate(() => {
+      const w = window as unknown as { low: number }; w.low = 1;
+      const look = () => { document.querySelectorAll('[data-testid^="word-"],[data-testid^="selected-"]').forEach(e => { w.low = Math.min(w.low, Number(getComputedStyle(e.parentElement!).opacity)); }); requestAnimationFrame(look); };
+      look();
+    });
+    await pick(page, 'i');
+    await page.waitForTimeout(500);
+    const end = await page.getByTestId('selected-i').evaluate(e => getComputedStyle(e.parentElement!).opacity);
+    expect(end).toBe('1');
+    return page.evaluate(() => (window as unknown as { low: number }).low);
+  };
+  test('none when the device asks for reduced motion', async ({ page }) => {
+    await openApp(page);
+    expect(await lowest(page)).toBe(1);
+  });
+  test('pictures fade in by default, and parents can turn it off', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openApp(page);
+    expect(await lowest(page)).toBeLessThan(1);
+    await openSettings(page);
+    await page.getByRole('button', { name: 'ให้รูปค่อย ๆ ปรากฏ' }).click();
+    await page.reload();
+    await expect(page.getByTestId('word-i')).toBeVisible();
+    expect(await lowest(page)).toBe(1);
+  });
 });
