@@ -3,19 +3,29 @@ import { PALETTES, type PaletteId } from './design.ts';
 
 export type Look = 'calm' | 'soft';
 export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number; speechRate: number; cardsPerPage: number; motion: boolean }
-export interface SavedData { words: Word[]; usage: Usage; preferences: Preferences }
+export interface PlanItem { id: string; done: boolean }
+export interface SavedData {
+  words: Word[]; usage: Usage; preferences: Preferences;
+  /** Cards an adult took off the boards. */
+  hidden: string[];
+  plan: PlanItem[];
+  /** Saved sentences, as word ids in order. */
+  phrases: string[][];
+}
 export const SPEECH_RATES = { normal: 0.8, slow: 0.6 };
 export const CARDS_PER_PAGE = [0, 6, 4]; // 0 shows all
 export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: SPEECH_RATES.normal, cardsPerPage: 0, motion: true });
+export const emptyData = (): SavedData => ({ words: [], usage: {}, preferences: defaultPreferences(), hidden: [], plan: [], phrases: [] });
 export const STORAGE_KEY = 'communicate-together:v1';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const isIds = (value: unknown): value is string[] => Array.isArray(value) && value.every(id => typeof id === 'string');
 function filename(uri: string): string {
   const name = uri.split('/').pop()!;
   if (!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(name)) throw new Error('Invalid media filename');
   return name;
 }
 export function decodeData(raw: string | null, resolveMedia: (name: string) => string): SavedData {
-  if (!raw) return { words: [], usage: {}, preferences: defaultPreferences() };
+  if (!raw) return emptyData();
   const data: unknown = JSON.parse(raw);
   if (!record(data) || !Array.isArray(data.words) || !record(data.usage)) throw new Error('Invalid saved data');
   const ids = new Set<string>();
@@ -64,7 +74,17 @@ export function decodeData(raw: string | null, resolveMedia: (name: string) => s
       preferences.motion = data.preferences.motion;
     }
   }
-  return { words, usage, preferences };
+  // Missing in saves from older versions.
+  const { hidden = [], plan = [], phrases = [] } = data;
+  if (!isIds(hidden) || !Array.isArray(phrases) || !phrases.every(isIds) ||
+    !Array.isArray(plan) || !plan.every(item => record(item) && typeof item.id === 'string' && typeof item.done === 'boolean')) throw new Error('Invalid saved data');
+  return { words, usage, preferences, hidden, plan: plan as PlanItem[], phrases };
+}
+/** Deleting a family card also removes it everywhere it was used. */
+export function withoutWord(data: SavedData, id: string): SavedData {
+  const { [id]: _count, ...usage } = data.usage;
+  return { ...data, usage, words: data.words.filter(w => w.id !== id), hidden: data.hidden.filter(h => h !== id),
+    plan: data.plan.filter(item => item.id !== id), phrases: data.phrases.filter(phrase => !phrase.includes(id)) };
 }
 export function encodeData(data: SavedData) {
   const normalized = { ...data, words: data.words.map(w => ({ ...w,

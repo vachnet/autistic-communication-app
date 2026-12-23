@@ -2,6 +2,8 @@
 export const STAGES = ['subject', 'verb', 'object', 'modifier'] as const;
 export type Stage = (typeof STAGES)[number];
 
+export const STAGE_LABELS: Record<Stage, string> = { subject: 'ใคร', verb: 'ทำอะไร', object: 'อะไร / ที่ไหน', modifier: 'แบบไหน' };
+
 export interface Word {
   id: string;
   label: string;
@@ -45,6 +47,11 @@ export const SEED_WORDS: Word[] = [
   { id: 'angry', label: 'โกรธ', emoji: '😠', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
   { id: 'tired', label: 'เหนื่อย', emoji: '😫', stage: 'verb', accepts: ['human', 'animal'], tags: ['feeling'] },
   { id: 'too-loud', label: 'ไม่ชอบเสียงดัง', emoji: '🙉', stage: 'verb', accepts: ['human'], tags: ['feeling'] },
+  // New verbs go last, so the cards a child already knows keep their places. These take the same things as "want".
+  { id: 'like', label: 'ชอบ', emoji: '👍', stage: 'verb', accepts: ['human', 'animal'], tags: ['want'] },
+  { id: 'dislike', label: 'ไม่ชอบ', emoji: '👎', stage: 'verb', accepts: ['human', 'animal'], tags: ['want'] },
+  { id: 'refuse', label: 'ไม่เอา', emoji: '🙅', stage: 'verb', accepts: ['human'], tags: ['want'] },
+  { id: 'hurt', label: 'ปวด', emoji: '😣', stage: 'verb', accepts: ['human'], tags: ['pain'] },
 
   { id: 'rice', label: 'ข้าว', emoji: '🍚', stage: 'object', accepts: ['eat', 'want', 'have'], tags: ['food'] },
   { id: 'noodles', label: 'ก๋วยเตี๋ยว', emoji: '🍜', stage: 'object', accepts: ['eat', 'want', 'have'], tags: ['food'] },
@@ -61,6 +68,15 @@ export const SEED_WORDS: Word[] = [
   { id: 'doll', label: 'ตุ๊กตา', emoji: '🧸', stage: 'object', accepts: ['play', 'want', 'have'], tags: ['toy'] },
   { id: 'book', label: 'หนังสือ', emoji: '📚', stage: 'object', accepts: ['read', 'want', 'have'], tags: ['book'] },
   { id: 'bed', label: 'บนเตียง', emoji: '🛏️', stage: 'object', accepts: ['rest'], tags: ['place'] },
+  // Nothing built in follows a body part, so choosing one completes the sentence.
+  { id: 'head', label: 'หัว', emoji: '🤕', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'stomach', label: 'ท้อง', emoji: '🤢', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'tooth', label: 'ฟัน', emoji: '🦷', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'ear', label: 'หู', emoji: '👂', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'eye', label: 'ตา', emoji: '👁️', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'hand', label: 'มือ', emoji: '✋', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'leg', label: 'ขา', emoji: '🦵', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'foot', label: 'เท้า', emoji: '🦶', stage: 'object', accepts: ['pain'], tags: ['body'] },
 
   { id: 'hot', label: 'ร้อน', emoji: '♨️', stage: 'modifier', accepts: ['food', 'drink'], tags: ['quality'] },
   { id: 'cold', label: 'เย็น', emoji: '🧊', stage: 'modifier', accepts: ['food', 'drink'], tags: ['quality'] },

@@ -27,9 +27,17 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 13. Back up family cards to one file in a folder you choose, and restore them on another phone. Restoring never replaces existing cards.
 14. Read a short parent guide in the settings screen.
 15. Fill four fixed places as the sentence grows, so the cards below never move. The finished sentence shows large cards and marks each word while it is spoken.
-16. New pictures fade in softly. This is the only motion; it follows the device's reduced-motion setting and can be turned off in settings.
+16. New pictures fade in softly in the sentence screens. This is the only motion; it follows the device's reduced-motion setting and can be turned off in settings.
+17. Say like, dislike, don't want, and where it hurts (eight body parts).
+18. Save a whole sentence and say it again with one tap.
+19. **Today:** a picture plan that shows now and next, and a timer made of ten blocks that go out one by one.
+20. **Activities:** a choice board (two to four real options, and "none" is always there), listen and find the picture, four step-by-step guides (washing hands, brushing teeth, toilet, dressing), and four stories to read before something new (doctor, haircut, loud noise, a changed plan).
+21. **Rest:** cards to ask for a break, quiet, space, a hug, headphones or water, and slow breathing with circles that fill and empty.
+22. For adults, in settings: hide cards, delete family cards, and see which words are used. There are no scores, rewards or streaks. The word list leaves the phone only if the adult shares it.
 
-The initial vocabulary contains 46 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
+Why these: picture communication, visual supports (the day plan), task analysis (step guides) and social narratives (stories) are on the [list of 28 evidence-based practices for autistic children](https://autismpdc.fpg.unc.edu/ebps/). That evidence is about the practices, not about this app. No therapist has checked the Thai wording of the stories and guides yet.
+
+The initial vocabulary contains 58 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
 
 ## Install an Android APK
 
@@ -126,7 +134,7 @@ For an existing repository, inspect and integrate its history first. Do not forc
 
 `npm run test:e2e` builds the web version and drives it in the installed Google Chrome with Playwright. It checks full sentences by mouse and by keyboard only, focus order, settings, fixed card positions, and every screen at 320, 390 and 1024 px (and every colour theme and look) against the axe WCAG 2.2 A/AA rules. The same tests run on GitHub for every pull request, and `main` is then published as the demo. Automated rules find only part of accessibility problems: screen-reader checks and trials with autistic users are still needed.
 
-`npm test` runs 51 dependency-free tests for vocabulary, session behavior, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 19 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
+`npm test` runs 59 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 23 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
 
 The latest complete check (25 October 2026) passed full TypeScript checking, all 45 unit tests and all 17 component scenarios. Android JavaScript bundle export also succeeded. Coverage is 100% lines and about 95% branches across the five pure modules measured; this excludes native adapters, React screens and component tests. Native APK builds and rendered emulator screen checks are still unverified. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
 
@@ -146,7 +154,7 @@ Domain tests do not verify native audio, camera, or accessibility. See [implemen
 
 ## Data
 
-No backend, account, analytics, or upload function. Camera/microphone permissions are requested when needed. Uninstalling deletes local data, so back up family cards first. A backup file is not encrypted and contains the photos and recordings: keep it private. Card deletion and caregiver-defined semantic relationships are future work.
+No backend, account, analytics, or upload function. Camera/microphone permissions are requested when needed. Uninstalling deletes local data, so back up family cards first. A backup file is not encrypted and contains the photos and recordings: keep it private. Backup files hold family cards only, not the day plan, saved sentences or hidden cards. Caregiver-defined semantic relationships are future work.
 
 ## Credits
 

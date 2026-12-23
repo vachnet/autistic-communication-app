@@ -4,7 +4,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { PALETTES, type PaletteId } from './design';
 import { CARDS_PER_PAGE, SPEECH_RATES, type Look, type Preferences as PreferenceValues } from './storageCore';
 import { backupCards, restoreCards } from './backup';
-import type { Word } from './domain';
+import type { Usage, Word } from './domain';
+import { ManageCards, WordReport } from './AdultPages';
 import Guide from './Guide';
 import { useTheme } from './theme';
 import { Action, Notice, focusHeading, focusable } from './ui';
@@ -59,23 +60,29 @@ function Backup({ words, onRestore, disabled, setBusy }: {
     }, 'กู้คืนไม่สำเร็จ ไฟล์อาจไม่สมบูรณ์หรือไม่ใช่ไฟล์สำรองของแอปนี้ บัตรคำเดิมยังอยู่ครบ')} />
   </View>;
 }
-export default function Preferences({ value, words, onChange, onRestore, onClose, disabled: locked }: {
-  value: PreferenceValues; words: Word[]; onRestore: (words: Word[]) => Promise<void>; onChange: (next: PreferenceValues) => void; onClose: () => void; disabled: boolean;
+const PAGES = { guide: 'คู่มือผู้ปกครอง', cards: 'จัดการบัตรคำ', report: 'คำที่เด็กใช้' };
+export default function Preferences({ value, words, usage, hidden, onHidden, onDelete, onChange, onRestore, onClose, disabled: locked }: {
+  value: PreferenceValues; words: Word[]; usage: Usage; hidden: string[]; onHidden: (next: string[]) => void; onDelete: (word: Word) => Promise<void>; onRestore: (words: Word[]) => Promise<void>; onChange: (next: PreferenceValues) => void; onClose: () => void; disabled: boolean;
 }) {
   const colors = useTheme();
-  const [guide, setGuide] = useState(false);
+  const [page, setPage] = useState<keyof typeof PAGES>();
   const [busy, setBusy] = useState(false);
   const disabled = locked || busy; // A setting saved during a restore could overwrite the new cards.
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
-  const guideSeen = useRef(false);
+  const pageSeen = useRef(false);
   useEffect(() => {
-    if (guide) guideSeen.current = true;
-    else if (guideSeen.current) focusHeading(heading.current);
-  }, [guide]);
-  return <Modal aria-label={guide ? 'คู่มือผู้ปกครอง' : 'ปรับให้สบายตา'} animationType="none" onRequestClose={() => { if (guide) setGuide(false); else if (!busy) onClose(); }}>
+    if (page) pageSeen.current = true;
+    else if (pageSeen.current) focusHeading(heading.current);
+  }, [page]);
+  const back = () => setPage(undefined);
+  return <Modal aria-label={page ? PAGES[page] : 'ปรับให้สบายตา'} animationType="none" onRequestClose={() => { if (page) back(); else if (!busy) onClose(); }}>
     {/* On iOS a Modal is its own window: without its own provider it gets no insets and slides under the status bar. */}
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
-      {guide ? <ScrollView key="guide" contentContainerStyle={s.content}><Guide onBack={() => setGuide(false)} /></ScrollView> : <ScrollView contentContainerStyle={s.content}>
+      {page ? <ScrollView key={page} contentContainerStyle={s.content}>
+        {page === 'guide' ? <Guide onBack={back} />
+          : page === 'report' ? <WordReport words={words} usage={usage} onBack={back} />
+          : <ManageCards words={words} hidden={hidden} onHidden={onHidden} onDelete={onDelete} disabled={disabled} onBack={back} />}
+      </ScrollView> : <ScrollView contentContainerStyle={s.content}>
         <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={1} style={[s.heading, { color: colors.ink }]}>ปรับให้สบายตา</Text>
         <Choices title="สี" value={value.palette} disabled={disabled} onPick={palette => onChange({ ...value, palette })}
           options={(Object.keys(PALETTES) as PaletteId[]).map(id => [PALETTES[id].name, id] as const)} />
@@ -97,7 +104,9 @@ export default function Preferences({ value, words, onChange, onRestore, onClose
         <Toggle label="ให้รูปค่อย ๆ ปรากฏ" on={value.motion} disabled={disabled}
           onPress={() => onChange({ ...value, motion: !value.motion })} />
         <Text style={[s.body, { color: colors.muted }]}>เมื่อปิด รูปจะขึ้นทันที แอปจะปิดให้เองถ้าเครื่องตั้งค่าลดการเคลื่อนไหวไว้</Text>
-        <Action testID="open-guide" title="คู่มือผู้ปกครอง: ใช้บัตรคำอย่างไร" secondary disabled={busy} onPress={() => setGuide(true)} />
+        <Action testID="open-guide" title="คู่มือผู้ปกครอง: ใช้บัตรคำอย่างไร" secondary disabled={busy} onPress={() => setPage('guide')} />
+        <Action testID="open-cards" title="จัดการบัตรคำ: ซ่อนหรือลบ" secondary disabled={busy} onPress={() => setPage('cards')} />
+        <Action testID="open-report" title="คำที่เด็กใช้" secondary disabled={busy} onPress={() => setPage('report')} />
         {/* The web demo does not keep added cards, so there is nothing to back up. */}
         {Platform.OS !== 'web' && <Backup words={words} onRestore={onRestore} disabled={disabled} setBusy={setBusy} />}
         <Action title="กลับไปเลือกคำ" disabled={busy} onPress={onClose} />

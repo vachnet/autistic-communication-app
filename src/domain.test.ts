@@ -62,7 +62,7 @@ test('a stage cannot be selected before its predecessor or bypass semantic rules
 
 test('starter vocabulary has unique IDs, nonempty labels, and a supported stage', () => {
   assert.equal(new Set(SEED_WORDS.map((item) => item.id)).size, SEED_WORDS.length);
-  assert.ok(SEED_WORDS.length >= 30 && SEED_WORDS.length <= 50);
+  assert.ok(SEED_WORDS.length >= 30 && SEED_WORDS.length <= 60);
   assert.ok(SEED_WORDS.every((item) => item.label.trim() && item.emoji));
 });
 

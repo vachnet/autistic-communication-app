@@ -24,6 +24,12 @@ export function FadeIn({ children }: { children: React.ReactNode }) {
   }, [motion, opacity]);
   return <Animated.View style={{ opacity }}>{children}</Animated.View>;
 }
+export function Picture({ word, size }: { word: Pick<Word, 'emoji' | 'imageUri'>; size: number }) {
+  if (word.imageUri) return <Image source={{ uri: word.imageUri }} style={{ width: size, height: size, borderRadius: Math.round(size / 6) }} accessibilityIgnoresInvertColors />;
+  const image = EMOJI_IMAGES[word.emoji];
+  return image ? <Image source={image} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: size * 0.6 }}>{word.emoji}</Text>;
+}
+export const wordName = (word: Word) => word.label || 'บัตรคำรูปภาพ';
 export function Action({ title, onPress, secondary = false, disabled = false, selected, testID }: {
   title: string; onPress: () => void; secondary?: boolean; disabled?: boolean; selected?: boolean; testID?: string;
 }) {
@@ -35,22 +41,22 @@ export function Action({ title, onPress, secondary = false, disabled = false, se
     <Text style={[styles.actionText, secondary && { color: colors.primary }]}>{title}</Text>
   </Pressable>;
 }
-/** `chosen` cards are already in the sentence: tapping removes them. `compact` only sets the size. */
-export function WordCard({ word, armed = false, onPress, chosen = false, compact = false, width, position }: {
-  word: Word; armed?: boolean; onPress: () => void; chosen?: boolean; compact?: boolean; width?: number; position?: number;
+/** `chosen` cards are already in the sentence: tapping removes them. `compact` only sets the size.
+ * `note` is for cards outside the sentence: one tap acts, and the note replaces the tap-again hint. */
+export function WordCard({ word, armed = false, onPress, chosen = false, compact = false, width, position, note }: {
+  word: Word; armed?: boolean; onPress: () => void; chosen?: boolean; compact?: boolean; width?: number; position?: number; note?: string;
 }) {
   const colors = useTheme();
   const shape = useShape();
   const styles = createStyles(colors, shape);
-  const hint = chosen ? '' : armed ? '✓ แตะอีกครั้ง' : word.audioUri ? '♫ เสียงของฉัน' : '';
+  const plain = note !== undefined;
+  const hint = plain ? note : chosen ? '' : armed ? '✓ แตะอีกครั้ง' : word.audioUri ? '♫ เสียงของฉัน' : '';
   const name = word.label || `บัตรคำรูปภาพ ${position ?? ''}`;
   return <Pressable testID={`${chosen ? 'selected' : 'word'}-${word.id}`} accessibilityRole="button" accessibilityLabel={hint ? `${name} ${hint}` : name}
-    accessibilityHint={chosen ? 'แตะเพื่อลบคำนี้และเลือกใหม่' : armed ? 'แตะอีกครั้งเพื่อเลือกคำนี้' : 'แตะเพื่อฟังเสียง แล้วแตะอีกครั้งเพื่อเลือก'}
-    accessibilityState={{ selected: armed }} aria-pressed={chosen ? undefined : armed} onPress={onPress}
+    accessibilityHint={plain ? undefined : chosen ? 'แตะเพื่อลบคำนี้และเลือกใหม่' : armed ? 'แตะอีกครั้งเพื่อเลือกคำนี้' : 'แตะเพื่อฟังเสียง แล้วแตะอีกครั้งเพื่อเลือก'}
+    accessibilityState={{ selected: armed }} aria-pressed={chosen || (plain && !armed) ? undefined : armed} onPress={onPress}
     style={({ pressed }) => [styles.card, compact && styles.compact, armed && styles.armed, width !== undefined && { width }, pressed && { borderColor: colors.ink }]}>
-    {word.imageUri ? <Image source={{ uri: word.imageUri }} style={compact ? styles.smallImage : styles.image} accessibilityIgnoresInvertColors />
-      : EMOJI_IMAGES[word.emoji] ? <Image source={EMOJI_IMAGES[word.emoji]} style={{ width: compact ? 44 : 96, height: compact ? 44 : 96 }} accessibilityIgnoresInvertColors />
-      : <Text style={{ fontSize: compact ? 30 : 48 }}>{word.emoji}</Text>}
+    <Picture word={word} size={compact ? 44 : 96} />
     {!!word.label && <Text style={[styles.label, compact && { fontSize: 17 }]}>{word.label}</Text>}
     {/* The line is always there, so the picture does not move when the hint appears. */}
     {!chosen && <Text style={styles.hint}>{hint || ' '}</Text>}
@@ -62,6 +68,19 @@ export function Notice({ children }: { children: React.ReactNode }) {
   const styles = createStyles(colors, shape);
   return <View accessibilityLiveRegion="polite" style={styles.notice}><Text style={styles.noticeText}>{children}</Text></View>;
 }
+/** The heading of a screen inside a tab. Focus moves to it when the screen opens. */
+export function ScreenHeading({ children, level = 2 }: { children: string; level?: 1 | 2 }) {
+  const colors = useTheme();
+  const heading = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => focusHeading(heading.current), []);
+  return <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={level} style={{ fontSize: 29, color: colors.ink, fontWeight: '800' }}>{children}</Text>;
+}
+export function Body({ children }: { children: React.ReactNode }) {
+  return <Text style={{ fontSize: 17, lineHeight: 28, color: useTheme().muted }}>{children}</Text>;
+}
+export function Cards({ children }: { children: React.ReactNode }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{children}</View>;
+}
 const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   action: { borderWidth: shape.border, borderColor: colors.primary, backgroundColor: colors.primary, borderRadius: shape.button, ...shape.shadow, paddingHorizontal: 22, paddingVertical: 18, minHeight: 60, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
   secondary: { backgroundColor: colors.soft, borderWidth: shape.border, borderColor: colors.line, elevation: 0, shadowOpacity: 0 },
@@ -69,8 +88,6 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   card: { minHeight: 196, backgroundColor: colors.surface, borderRadius: shape.card, borderWidth: shape.border, borderColor: colors.line, ...shape.shadow, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 6 },
   compact: { minHeight: 96, borderRadius: shape.compact, padding: 6, gap: 4 },
   armed: { borderWidth: 3, padding: 12 + shape.border - 3, borderColor: colors.primary, backgroundColor: colors.selected },
-  image: { width: 96, height: 96, borderRadius: 14 },
-  smallImage: { width: 44, height: 44, borderRadius: 10 },
   label: { color: colors.ink, fontSize: 23, fontWeight: '700', textAlign: 'center' },
   hint: { color: colors.primary, fontSize: 15, lineHeight: 24, textAlign: 'center' },
   notice: { backgroundColor: colors.soft, borderRadius: shape.chip === 100 ? 24 : 16, borderWidth: 1, borderColor: colors.line, padding: 14, marginVertical: 8 },
