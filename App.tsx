@@ -166,7 +166,8 @@ function CommunicationApp() {
     {!summary && <View style={s.sectionHeader}>
       <View style={s.headingRow}>
         <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>{labels[stage]}</Text>
-        {canFinish(selection) && <Action testID="finish-sentence" title="♫ พูดเลย" onPress={finish} />}
+        {canFinish(selection) ? <Action testID="finish-sentence" title="♫ พูดเลย" onPress={finish} />
+          : <View aria-hidden style={s.reserved}><Action title="♫ พูดเลย" onPress={finish} disabled /></View>}
       </View>
       <Text accessibilityLiveRegion="polite" style={s.instruction}>{armed ? '✓ แตะรูปเดิมอีกครั้งเพื่อเลือก หรือแตะรูปอื่นเพื่อฟัง' : 'แตะรูปเพื่อฟัง · แตะรูปเดิมอีกครั้งเพื่อเลือก'}</Text>
     </View>}
@@ -230,7 +231,8 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   currentPlace: { borderWidth: 3, borderStyle: 'solid', borderColor: colors.primary, backgroundColor: colors.selected },
   stepText: { color: colors.muted, fontSize: 14, textAlign: 'center' }, currentStep: { color: colors.primary, fontWeight: '800' },
   sectionHeader: { marginVertical: 8, gap: 4 },
-  headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 12, minHeight: 72 },
+  headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 12 },
+  reserved: { opacity: 0 }, // keeps the button's space, so the cards do not move when it appears
   heading: { fontSize: 29, color: colors.ink, fontWeight: '800' }, description: { fontSize: 16, color: colors.muted },
   instruction: { color: colors.primary, fontSize: 16, lineHeight: 26 }, grid: { gap: 12, paddingTop: 12, paddingBottom: 24 },
   footer: { marginTop: 12, gap: 6 }, footerNote: { color: colors.muted, fontSize: 14, textAlign: 'center', marginVertical: 12 },

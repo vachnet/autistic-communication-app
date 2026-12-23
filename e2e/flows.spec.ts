@@ -203,6 +203,7 @@ test('slow speech is used for the next word', async ({ page }) => {
 for (const width of [320, 390, 1024]) test(`cards stay at the same height through all four steps at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   await openApp(page);
+  await page.addStyleTag({ content: '* { line-height: 1.7 !important }' }); // some devices' fonts are taller than this one's
   const top = async () => Math.round((await page.locator('[data-testid^="word-"]').first().boundingBox())!.y);
   const tops = [await top()];
   for (const id of ['i', 'eat', 'noodles']) { await pick(page, id); await page.evaluate(() => scrollTo(0, 0)); tops.push(await top()); }
