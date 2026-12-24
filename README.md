@@ -4,7 +4,7 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 
 ## Try the demo
 
-**[Open the free web demo](https://vachnet.github.io/autistic-communication-app/)** in any modern browser. Nothing to install and no account. Spoken words need a Thai voice on your device.
+**[Open the free web demo](https://vachnet.github.io/autistic-communication-app/)** in any modern browser. Nothing to install and no account. Built-in words are spoken by a bundled AI voice, so no Thai voice is needed on your device. The same page has a [short video guide for parents](https://vachnet.github.io/autistic-communication-app/guide.mp4) (Thai, AI voice).
 
 | Build a sentence | Choose a word | Hear it |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 
 Why these: picture communication, visual supports (the day plan), task analysis (step guides) and social narratives (stories) are on the [list of 28 evidence-based practices for autistic children](https://autismpdc.fpg.unc.edu/ebps/). That evidence is about the practices, not about this app. No therapist has checked the Thai wording of the stories and guides yet.
 
-The initial vocabulary contains 58 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji pictures and device Thai text-to-speech; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
+The initial vocabulary contains 58 curated Thai entries, rather than a verified top-100 list. Bundled cards use Twemoji and Mulberry pictures and a bundled AI voice; the article's photo/audio assets were not supplied. Custom cards use actual photos and recordings. Custom entries without semantic metadata remain compatible with any preceding word. Built-in filters are simple editorial rules. Questions and negatives are outside the article's initial scope.
 
 ## Install an Android APK
 
@@ -47,7 +47,7 @@ After publishing and a successful build:
 2. Download `communicate-together-android.apk` from the latest preview release.
 3. Open it and allow your browser/file manager to install apps when prompted.
 4. Install and open **สื่อสารด้วยกัน**. Standalone APKs run without a development server.
-5. Install a Thai TTS voice in Android settings for built-in words. Verify airplane-mode playback on the target device. Recorded custom words do not need a TTS voice.
+5. Built-in words and recorded custom words need no Thai voice on the phone. Verify airplane-mode playback on the target device.
 
 ## Development setup
 
@@ -116,6 +116,26 @@ xcrun simctl launch booted com.communicatetogether.app
 
 The app archive has not been produced in this session: Xcode is missing and dependency downloads are blocked. The prepared build script validates prerequisites and stops with the exact missing requirement rather than claiming success.
 
+## iPhone App Store build (Expo cloud)
+
+Macs that cannot run macOS 26 cannot install Xcode 27, which the App Store needs from April 2027. Expo builds the app on its own Macs instead. The free plan has 15 iPhone builds a month ([pricing](https://expo.dev/pricing), December 2026).
+
+You need an Expo account (free) and an Apple Developer membership (paid, yearly). Both are yours to create and sign in to. Then, once:
+
+```sh
+npx eas-cli@latest login
+npx eas-cli@latest init
+```
+
+Commit the project id that `init` adds to `app.json`. For each release:
+
+```sh
+npm run build:ios:store
+npx eas-cli@latest submit --platform ios
+```
+
+Leave the build image unset in `eas.json`, so Expo picks the one that suits the SDK. This has been set up but never run, because no Expo account is connected.
+
 ## Publish to public GitHub
 
 Supply the intended owner/repository and authenticate GitHub CLI. For a new repository, run from this directory:
@@ -134,9 +154,9 @@ For an existing repository, inspect and integrate its history first. Do not forc
 
 `npm run test:e2e` builds the web version and drives it in the installed Google Chrome with Playwright. It checks full sentences by mouse and by keyboard only, focus order, settings, fixed card positions, and every screen at 320, 390 and 1024 px (and every colour theme and look) against the axe WCAG 2.2 A/AA rules. The same tests run on GitHub for every pull request, and `main` is then published as the demo. Automated rules find only part of accessibility problems: screen-reader checks and trials with autistic users are still needed.
 
-`npm test` runs 59 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 23 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
+`npm test` runs 62 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 23 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
 
-The latest complete check (25 October 2026) passed full TypeScript checking, all 45 unit tests and all 17 component scenarios. Android JavaScript bundle export also succeeded. Coverage is 100% lines and about 95% branches across the five pure modules measured; this excludes native adapters, React screens and component tests. Native APK builds and rendered emulator screen checks are still unverified. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
+The latest source check (24 December 2026) passed type checking, 62 unit tests and 23 component scenarios. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
 
 Use the [family trial and phone checklist](docs/TRIAL_GUIDE.md) for trials and real devices. Device checks before everyday use:
 
@@ -158,10 +178,13 @@ No backend, account, analytics, or upload function. Camera/microphone permission
 
 ## Credits
 
-Card pictures are [Twemoji](https://github.com/jdecked/twemoji) graphics, licensed CC-BY 4.0, bundled in `assets/emoji/`.
+- Most card pictures are [Twemoji](https://github.com/jdecked/twemoji) graphics, CC-BY 4.0, in `assets/emoji/`.
+- Pictures for pain and for some steps are [Mulberry Symbols](https://mulberrysymbols.org), CC BY-SA 4.0, converted from SVG to PNG, in `assets/mulberry/`.
+- The icons in the bottom bar are [Material icons](https://github.com/google/material-design-icons), Apache-2.0, in `assets/icons/`.
+- Built-in words are spoken by an AI voice made with [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2), Apache-2.0, in `assets/voice/`. It is not a recording of a real person.
 
 ## License
 
 Open source under the [MIT License](LICENSE). You may use, change and share this code, including commercially. Keep the copyright notice from `LICENSE`, which names this repository: https://github.com/vachnet/autistic-communication-app
 
-The Twemoji pictures are not covered by MIT. They keep their own CC-BY 4.0 license, so credit Twemoji if you reuse them.
+The pictures are not covered by MIT. Twemoji keeps CC-BY 4.0, so credit it if you reuse it. Mulberry Symbols keep CC BY-SA 4.0, so credit them and share changed versions of those pictures under the same license.

@@ -18,6 +18,7 @@
     "check": "npm run typecheck && npm test && npm run test:components",
     "build:apk": "npx eas-cli@latest build --platform android --profile preview",
     "build:ios:simulator": "npx eas-cli@latest build --platform ios --profile simulator",
+    "build:ios:store": "npx eas-cli@latest build --platform ios --profile production",
     "build:ios:local": "python3 scripts/build_ios_simulator.py"
   },
   "dependencies": {

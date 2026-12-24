@@ -21,6 +21,7 @@ a{color:#1565c0}
 .contained{background:#1565c0;color:#fff}
 .button:hover{text-decoration:underline}
 :focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}
+video{display:block;width:100%;max-width:390px;aspect-ratio:9/16;margin:auto;border:1px solid #757575;border-radius:4px;background:#fff}
 iframe{display:block;width:100%;max-width:390px;height:720px;max-height:85vh;margin:auto;border:1px solid #757575;border-radius:24px;background:#fff}
 ol,ul{padding-left:24px;margin:0;max-width:60ch}li{margin-bottom:8px}
 section{padding-top:40px}
@@ -47,6 +48,22 @@ footer a{display:inline-flex;align-items:center;min-height:48px;margin-right:24p
     </div>
     <iframe src="app/" title="Live demo of the Communicate Together app (in Thai)" allow="autoplay; camera; microphone"></iframe>
   </div>
+  <section class="hero">
+    <div>
+      <h2>For parents: use it with your child<br><span lang="th">วิธีใช้กับลูก</span></h2>
+      <ol>
+        <li><b>Show first.</b> Tap the pictures while you talk. <span lang="th">แตะให้ดูก่อน แล้วพูดไปด้วย</span></li>
+        <li><b>Then wait.</b> Watching or listening is enough. <span lang="th">แล้วรอ ไม่ต้องเร่ง</span></li>
+        <li><b>Say what comes next.</b> Use the day plan. <span lang="th">บอกล่วงหน้าว่าต่อไปคืออะไร</span></li>
+        <li><b>A break is always allowed.</b> <span lang="th">ให้ลูกเลือกพักได้เสมอ</span></li>
+      </ol>
+    </div>
+    <video controls preload="none" playsinline poster="guide.jpg" aria-label="Short guide for parents, in Thai with English text">
+      <source src="guide.mp4" type="video/mp4">
+      <track kind="captions" srclang="th" label="ไทย" src="guide.th.vtt">
+      <track kind="captions" srclang="en" label="English" src="guide.en.vtt">
+    </video>
+  </section>
   <div class="grid">
     <section>
       <h2>Made to feel calm</h2>
@@ -63,7 +80,7 @@ footer a{display:inline-flex;align-items:center;min-height:48px;margin-right:24p
       <ul>
         <li>This is an early preview. It has not been tested with autistic children yet, and it does not replace a speech therapist.</li>
         <li>No account and no tracking. The app does not upload your photos or recordings.</li>
-        <li>Spoken words need a Thai voice on your device. Without one, you can still try the pictures.</li>
+        <li>Built-in words are spoken by an AI voice, not a real person. You can record your own voice on the cards you make.</li>
         <li>In this web demo, cards you add disappear when you close the page.</li>
       </ul>
     </section>
@@ -72,6 +89,7 @@ footer a{display:inline-flex;align-items:center;min-height:48px;margin-right:24p
 <footer>
   <a href="https://github.com/vachnet/autistic-communication-app">Open source (MIT) on GitHub</a>
   <a href="https://github.com/jdecked/twemoji">Pictures: Twemoji, CC-BY 4.0</a>
+  <a href="https://mulberrysymbols.org">Pictures: Mulberry Symbols, CC BY-SA 4.0</a>
 </footer>
 </body>
 </html>

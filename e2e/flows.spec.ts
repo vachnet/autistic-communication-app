@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HEADING, expectAccessible, makePlan, openApp, openSettings, pick, saveSentence } from './helpers';
+import { HEADING, expectAccessible, makePlan, openApp, openSettings, pick, saveSentence, trackVoice } from './helpers';
 
 test('mouse: four words make a sentence, then restart', async ({ page }) => {
   const errors: string[] = [];
@@ -37,20 +37,21 @@ test('tapping a card moves nothing on the screen', async ({ page }) => {
   expect(await boxes()).toEqual(before);
 });
 
-test('without a Thai voice, the advice stays and nothing moves after a tap', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 }); // A click scrolls a card that is partly behind the bottom bar.
-  await page.addInitScript(() => {
-    speechSynthesis.getVoices = () => [{ name: 'English', lang: 'en-US', voiceURI: 'en', default: true, localService: true } as SpeechSynthesisVoice];
-    speechSynthesis.speak = u => { setTimeout(() => u.onerror?.(new Event('error') as SpeechSynthesisErrorEvent), 20); };
-  });
+test('built-in words are spoken on a device with no Thai voice, and nothing asks for one', async ({ page }) => {
+  await page.addInitScript(() => { speechSynthesis.getVoices = () => []; speechSynthesis.speak = () => { throw new Error('device speech used'); }; });
+  const { said } = await trackVoice(page);
   await openApp(page);
-  const advice = page.getByText(/กรุณาติดตั้งเสียงภาษาไทย/);
-  await expect(advice).toBeVisible();
-  const before = await page.getByTestId('word-i').boundingBox();
   await page.getByTestId('word-i').click();
-  await page.waitForTimeout(300);
-  await expect(advice).toBeVisible();
-  expect(await page.getByTestId('word-i').boundingBox()).toEqual(before);
+  await expect.poll(said).toBe('ฉัน');
+  await expect(page.getByText(/ติดตั้งเสียงภาษาไทย|เล่นเสียงไม่ได้/)).toHaveCount(0);
+});
+
+test('a real clip plays to its end', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('word-i').click();
+  await expect(page.getByRole('button', { name: /หยุดเสียง/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /หยุดเสียง/ })).toHaveCount(0, { timeout: 8000 });
+  await expect(page.getByText(/เล่นเสียงไม่ได้/)).toHaveCount(0);
 });
 
 test('removing a word also removes the words after it', async ({ page }) => {
@@ -187,19 +188,15 @@ test('parent guide: focus moves in and back, Escape returns to settings', async 
 });
 
 test('slow speech is used for the next word', async ({ page }) => {
-  await page.addInitScript(() => {
-    (window as unknown as { rates: number[] }).rates = [];
-    speechSynthesis.speak = u => { (window as unknown as { rates: number[] }).rates.push(u.rate); u.onend?.(new Event('end') as SpeechSynthesisEvent); };
-  });
+  const { rate } = await trackVoice(page);
   await openApp(page);
-  const rate = () => page.evaluate(() => (window as unknown as { rates: number[] }).rates.at(-1));
   await page.getByTestId('word-i').click();
-  await expect.poll(rate).toBeCloseTo(0.8);
+  await expect.poll(rate).toBeCloseTo(1);
   await openSettings(page);
   await page.getByRole('button', { name: 'ช้า' }).click();
   await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
   await page.getByTestId('word-i').click();
-  await expect.poll(rate).toBeCloseTo(0.6);
+  await expect.poll(rate).toBeCloseTo(0.75);
 });
 
 for (const width of [320, 390, 1024]) test(`cards stay at the same height through all four steps at ${width}px`, async ({ page }) => {
@@ -213,9 +210,7 @@ for (const width of [320, 390, 1024]) test(`cards stay at the same height throug
 });
 
 test('the summary marks each word while it is spoken, then nothing', async ({ page }) => {
-  await page.addInitScript(() => {
-    speechSynthesis.speak = u => { setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 400); };
-  });
+  await trackVoice(page, 400);
   await openApp(page);
   await pick(page, 'i');
   await pick(page, 'scared');
@@ -255,15 +250,6 @@ test.describe('motion', () => {
   });
 });
 
-/** Records what is spoken, and finishes each word at once. */
-const listen = async (page: import('@playwright/test').Page) => {
-  await page.addInitScript(() => {
-    (window as unknown as { said: string[] }).said = [];
-    speechSynthesis.speak = u => { (window as unknown as { said: string[] }).said.push(u.text); u.onend?.(new Event('end') as SpeechSynthesisEvent); };
-  });
-  return () => page.evaluate(() => (window as unknown as { said: string[] }).said.at(-1));
-};
-
 test('day plan and saved sentence survive a reload', async ({ page }) => {
   await openApp(page);
   await saveSentence(page);
@@ -277,7 +263,7 @@ test('day plan and saved sentence survive a reload', async ({ page }) => {
 });
 
 test('timer: blocks go out, it keeps running on another tab, and says when time is up', async ({ page }) => {
-  const said = await listen(page);
+  const { said } = await trackVoice(page);
   await page.clock.install();
   await openApp(page);
   await page.getByTestId('tab-today').click();
@@ -295,7 +281,7 @@ test('timer: blocks go out, it keeps running on another tab, and says when time 
 });
 
 test('choice board: needs two options, speaks the choice, and "none" is always there', async ({ page }) => {
-  const said = await listen(page);
+  const { said } = await trackVoice(page);
   await openApp(page);
   await page.getByTestId('tab-activities').click();
   await page.getByTestId('word-choice').click();
@@ -309,7 +295,7 @@ test('choice board: needs two options, speaks the choice, and "none" is always t
 });
 
 test('listen and find: the spoken word is always one of the pictures, and the right one is confirmed', async ({ page }) => {
-  const said = await listen(page);
+  const { said } = await trackVoice(page);
   await openApp(page);
   await page.getByTestId('tab-activities').click();
   await page.getByTestId('word-listen').click();
