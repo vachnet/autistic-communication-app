@@ -79,14 +79,16 @@ export function ScreenHeading({ children, level = 2 }: { children: string; level
 export function Body({ children }: { children: React.ReactNode }) {
   return <Text style={{ fontSize: 17, lineHeight: 28, color: useTheme().muted }}>{children}</Text>;
 }
-/** The way to an adult's screen. Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead. */
+/** The way to an adult's screen. Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead.
+ * It opens on release: on iOS, removing a button that is still held makes the next tap do nothing. */
 export function AdultDoor({ title, onOpen, testID }: { title: string; onOpen: () => void; testID: string }) {
   const colors = useTheme();
   const [asked, setAsked] = useState(false);
+  const [held, setHeld] = useState(false);
   return <>
-    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} delayLongPress={800} onLongPress={onOpen} onPress={() => setAsked(!asked)}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} delayLongPress={800} onLongPress={() => setHeld(true)} onPressOut={() => { if (held) { setHeld(false); onOpen(); } }} onPress={() => setAsked(!asked)}
       style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center', borderTopWidth: 1, borderColor: colors.line, marginTop: 14, paddingTop: 10 }}>
-      <Text style={{ fontSize: 15, color: colors.muted }}>{title} · ผู้ใหญ่กดค้างเพื่อเปิด</Text></Pressable>
+      <Text style={{ fontSize: 15, color: colors.muted }}>{title} · {held ? 'ปล่อยได้แล้ว' : 'ผู้ใหญ่กดค้างเพื่อเปิด'}</Text></Pressable>
     {asked && <Action testID={`${testID}-open`} title={`เปิดหน้า${title} (สำหรับผู้ใหญ่)`} secondary onPress={onOpen} />}
   </>;
 }

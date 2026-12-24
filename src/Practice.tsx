@@ -45,7 +45,7 @@ function Round({ sentence, words, level, speak, cardWidth, onFinish }: { cardWid
   };
   return <View style={s.section}>
     <ScreenHeading>{level === 1 ? 'ฟัง แล้วแตะตาม' : 'ฟัง แล้วเรียงเอง'}</ScreenHeading>
-    <View role="list" aria-label="ประโยคที่กำลังเรียง" style={s.row}>{sentence.map((word, i) => <View key={word.id} role="listitem" aria-label={i < placed ? wordName(word) : `ช่องที่ ${i + 1}`}
+    <View role="list" aria-label="ประโยคที่กำลังเรียง" style={s.row}>{sentence.map((word, i) => <View key={word.id} accessible role="listitem" aria-label={i < placed ? wordName(word) : `ช่องที่ ${i + 1}`}
       style={[s.slot, { borderColor: i <= placed ? colors.primary : colors.line, backgroundColor: i < placed ? colors.selected : colors.paper, borderStyle: i < placed ? 'solid' : 'dashed' }]}>
       {i < placed ? <FadeIn><Picture word={word} size={48} /></FadeIn> : <Text style={[s.slotNumber, { color: colors.muted }]}>{i + 1}</Text>}
     </View>)}</View>

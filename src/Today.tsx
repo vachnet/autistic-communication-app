@@ -128,7 +128,7 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
       </Pressable>}
     </>}
     {!now && timer && <VisualTimer child timer={timer} onChange={onTimer} />}
-    {items.length > 2 && <View role="list" aria-label="ทั้งวัน" style={s.strip}>{items.map((item, i) => <View key={i} role="listitem" aria-label={`${wordName(item.word)}${item.done ? ' ทำแล้ว' : item === now ? ' ตอนนี้' : ''}`}
+    {items.length > 2 && <View role="list" aria-label="ทั้งวัน" style={s.strip}>{items.map((item, i) => <View key={i} accessible role="listitem" aria-label={`${wordName(item.word)}${item.done ? ' ทำแล้ว' : item === now ? ' ตอนนี้' : ''}`}
       style={[s.day, { borderColor: item === now ? colors.primary : 'transparent' }]}>
       <Picture word={item.word} size={32} />
       <Text style={[s.dayMark, { color: colors.primary }]}>{item.done ? '✓' : ' '}</Text>
