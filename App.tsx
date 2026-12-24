@@ -1,20 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
-import { STAGES, SEED_WORDS, canFinish, getOptions, pageOf, type Stage, type Usage, type Word } from './src/domain';
+import { STAGES, STAGE_LABELS as labels, SEED_WORDS, canFinish, getOptions, pageOf, type Stage, type Word } from './src/domain';
 import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type Session } from './src/session';
 import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
-import { defaultPreferences, type Preferences as PreferenceValues } from './src/storageCore';
-import { loadData, saveData } from './src/storage';
+import { emptyData, withoutWord, type SavedData } from './src/storageCore';
+import { deleteMedia, loadData, saveData } from './src/storage';
 import { setPlaybackVolume, setSpeechRate, speakWords, stopSpeaking } from './src/playback';
-import { Action, FadeIn, Notice, WordCard, focusHeading, focusable } from './src/ui';
+import { TIME_UP } from './src/activityCore';
+import { Action, FadeIn, Notice, Picture, WordCard, focusHeading, focusable, wordName } from './src/ui';
 import { MotionContext, ShapeContext, ThemeContext } from './src/theme';
 import AddWord from './src/AddWord';
 import Preferences from './src/Preferences';
+import Today, { type RunningTimer } from './src/Today';
+import Activities from './src/Activities';
+import Calm from './src/Calm';
 
-const labels: Record<Stage, string> = { subject: 'ใคร', verb: 'ทำอะไร', object: 'อะไร / ที่ไหน', modifier: 'แบบไหน' };
+const TABS = [['talk', '💬', 'พูด'], ['today', '⏰', 'วันนี้'], ['activities', '🧩', 'กิจกรรม'], ['calm', '🧘', 'พัก']] as const;
+type Tab = (typeof TABS)[number][0];
 export default function App() { return <SafeAreaProvider><CommunicationApp /></SafeAreaProvider>; }
 function CommunicationApp() {
   const [session, setSession] = useState(initialSession);
@@ -25,9 +30,11 @@ function CommunicationApp() {
     sessionRef.current = next; setSession(next);
   };
   const { selection, stage, summary, armed } = session;
-  const [custom, setCustom] = useState<Word[]>([]);
-  const [usage, setUsage] = useState<Usage>({});
-  const [preferences, setPreferences] = useState<PreferenceValues>(defaultPreferences);
+  const [tab, setTab] = useState<Tab>('talk');
+  const [data, setData] = useState(emptyData);
+  const latestData = useRef(data);
+  const { words: custom, usage, preferences, hidden, plan, phrases } = data;
+  const [timer, setTimer] = useState<RunningTimer>();
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState('');
@@ -50,6 +57,8 @@ function CommunicationApp() {
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const focusedScreen = useRef('subject-false');
   const [speaking, setSpeaking] = useState(false);
+  const speakingNow = useRef(speaking);
+  speakingNow.current = speaking;
   const [spokenId, setSpokenId] = useState<string>();
   const [reduceMotion, setReduceMotion] = useState(true);
   useEffect(() => {
@@ -57,17 +66,12 @@ function CommunicationApp() {
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
     return () => subscription.remove();
   }, []);
-  const latestData = useRef({ words: custom, usage, preferences });
-  latestData.current = { words: custom, usage, preferences };
 
   useEffect(() => {
     mounted.current = true;
     let active = true;
-    void loadData().then(data => {
-      if (active) {
-        setCustom(data.words); setUsage(data.usage); setPreferences(data.preferences);
-        latestData.current = data; setLoaded(true);
-      }
+    void loadData().then(saved => {
+      if (active) { latestData.current = saved; setData(saved); setLoaded(true); }
     }).catch(() => { if (active) { setLoadFailed(true); setLoaded(true); setError('อ่านข้อมูลเดิมไม่ได้ บัตรคำเดิมจะไม่ถูกเขียนทับ กรุณาปิดและเปิดแอปใหม่'); } });
     void Speech.getAvailableVoicesAsync().then(voices => {
       if (active && !voices.some(v => v.language.startsWith('th'))) setError(previous => previous || 'ไม่พบเสียงภาษาไทย กรุณาติดตั้งเสียงภาษาไทยในการตั้งค่าเสียงของอุปกรณ์ บัตรคำที่บันทึกเสียงเองยังใช้ได้');
@@ -94,11 +98,21 @@ function CommunicationApp() {
     return () => document.querySelector<HTMLElement>(`[data-testid="${opened}"]`)?.focus();
   }, [opened]);
 
-  const words = [...SEED_WORDS, ...custom];
-  const addWords = async (added: Word[]) => {
-    const next = { ...latestData.current, words: [...latestData.current.words, ...added] };
+  const allWords = [...SEED_WORDS, ...custom];
+  const words = allWords.filter(w => !hidden.includes(w.id));
+  /** For changes that must be on disk before the screen shows them. */
+  const commitData = async (change: (current: SavedData) => SavedData) => {
+    const next = change(latestData.current);
     await saveData(next);
-    latestData.current = next; setCustom(next.words);
+    latestData.current = next; setData(next);
+  };
+  const addWords = (added: Word[]) => commitData(current => ({ ...current, words: [...current.words, ...added] }));
+  const update = (patch: Partial<SavedData>) => {
+    latestData.current = { ...latestData.current, ...patch }; setData(latestData.current);
+    if (loadFailed) return;
+    void saveData(latestData.current).catch(() => {
+      if (mounted.current) setError('บันทึกข้อมูลไม่สำเร็จ กรุณาตรวจสอบพื้นที่ว่างของอุปกรณ์');
+    });
   };
   const stop = () => { audioRun.current++; stopSpeaking(); setSpeaking(false); setSpokenId(undefined); };
   const play = async (words: Word[]) => {
@@ -108,12 +122,20 @@ function CommunicationApp() {
     catch { if (mounted.current && run === audioRun.current) setError(previous => previous || 'เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
     finally { if (mounted.current && run === audioRun.current) { setSpeaking(false); setSpokenId(undefined); } }
   };
-  const persist = () => {
-    if (loadFailed) return;
-    void saveData(latestData.current).catch(() => {
-      if (mounted.current) setError('บันทึกข้อมูลไม่สำเร็จ กรุณาตรวจสอบพื้นที่ว่างของอุปกรณ์');
-    });
-  };
+  const speak = (spoken: Word[]) => void play(spoken);
+  const changeTab = (next: Tab) => { stop(); commitSession({ ...sessionRef.current, armed: undefined }); setTab(next); };
+  useEffect(() => {
+    if (!timer) return;
+    // Never talk over the child's own sentence: wait until it is finished.
+    const announce = () => { if (speakingNow.current) end = setTimeout(announce, 2000); else speak([TIME_UP]); };
+    let end = setTimeout(announce, Math.max(0, timer.endsAt - Date.now()));
+    return () => clearTimeout(end);
+  }, [timer]);
+  useEffect(() => {
+    if (tab === 'talk') return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { changeTab('talk'); return true; });
+    return () => back.remove();
+  }, [tab]);
   const finish = () => {
     const next = finishSentence(sessionRef.current);
     commitSession(next);
@@ -128,8 +150,8 @@ function CommunicationApp() {
     commitSession(state);
     if (next.confirmed) {
       stop();
-      const counts = { ...latestData.current.usage, [word.id]: (latestData.current.usage[word.id] || 0) + 1 };
-      setUsage(counts); latestData.current = { ...latestData.current, usage: counts }; persist();
+      const { usage: counts } = latestData.current;
+      update({ usage: { ...counts, [word.id]: (counts[word.id] || 0) + 1 } });
       if (state.summary && preferences.autoSpeak) void play(sentenceWords(state.selection));
     } else if (next.playback.length) void play(next.playback);
   };
@@ -139,9 +161,16 @@ function CommunicationApp() {
   const reset = () => { stop(); commitSession(initialSession()); };
   const edit = (key: Stage) => { stop(); commitSession(editWord(sessionRef.current, key)); };
   const selected = sentenceWords(selection);
+  const phraseId = selected.map(w => w.id).join();
+  const saved = phrases.some(phrase => phrase.join() === phraseId);
+  const savedSentences = phrases.map(phrase => phrase.flatMap(id => allWords.find(w => w.id === id) ?? [])).filter((found, i) => found.length === phrases[i].length);
+  const openSentence = (sentence: Word[]) => {
+    commitSession({ selection: Object.fromEntries(sentence.map(w => [w.stage, w])), stage: 'modifier', summary: true });
+    speak(sentence);
+  };
   const { cards, pages, current: currentPage } = pageOf(getOptions(stage, selection, words, usage, preferences.sortByUse), preferences.cardsPerPage, page);
 
-  const header = <>
+  const brand = <>
     <View style={s.brandRow}>
       <View style={s.brandLabel}><Text accessibilityRole="header" aria-level={1} style={s.brand}>สื่อสารด้วยกัน</Text><Text style={s.small}>ทุกคำของคุณมีความหมาย</Text></View>
       <Pressable testID="preferences" accessibilityRole="button" accessibilityState={{ expanded: settingsAsked }} aria-expanded={settingsAsked}
@@ -149,6 +178,9 @@ function CommunicationApp() {
     </View>
     {/* Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead. */}
     {settingsAsked && <Action testID="open-preferences" title="เปิดหน้าปรับแต่ง (สำหรับผู้ใหญ่)" secondary onPress={openSettings} />}
+  </>;
+  const header = <>
+    {brand}
     {/* Steps and sentence are one strip of four places, so the cards below stay put as the sentence grows. */}
     {!summary && <>
       <Text style={s.caption}>ประโยคของฉัน{selected.length > 0 && ' · แตะคำเพื่อเลือกใหม่'}</Text>
@@ -177,14 +209,23 @@ function CommunicationApp() {
     <SafeAreaView style={s.safe}>
       <StatusBar style="dark" />
       <View role="main" aria-label="บัตรคำช่วยสื่อสาร" style={s.container}>
-        {!loaded ? <ActivityIndicator size="large" accessibilityLabel="กำลังเปิดบัตรคำ" /> : summary ?
+        {!loaded ? <ActivityIndicator size="large" accessibilityLabel="กำลังเปิดบัตรคำ" /> : tab !== 'talk' ?
+          <ScrollView key={tab} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
+            {brand}
+            {!!error && <Notice>{error}</Notice>}
+            {tab === 'today' ? <Today plan={plan} words={custom} onChange={next => update({ plan: next })} speak={speak} cardWidth={layout.cardWidth} timer={timer} onTimer={next => { stop(); setTimer(next); }} />
+              : tab === 'activities' ? <Activities words={words} speak={speak} stop={stop} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} />
+              : <Calm speak={speak} cardWidth={layout.cardWidth} />}
+          </ScrollView> : summary ?
           <ScrollView contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
             {header}
             <View style={s.summary}>
               <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>นี่คือสิ่งที่ฉันอยากบอก</Text>
-              <Text style={s.description}>แตะฟังอีกครั้งได้เสมอ</Text>
-              <View style={s.summaryCards}>{selected.map((word, i) => <WordCard key={word.id} word={word} chosen armed={spokenId === word.id} width={summaryWidth} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
+              {/* Above the cards: below them it is off screen for longer sentences. */}
               <Action title={speaking ? '■ หยุดเสียง' : '♫ พูดอีกครั้ง'} onPress={() => speaking ? stop() : void play(selected)} />
+              <View style={s.summaryCards}>{selected.map((word, i) => <WordCard key={word.id} word={word} chosen armed={spokenId === word.id} width={summaryWidth} onPress={() => edit(word.stage)} position={i + 1} />)}</View>
+              <Action testID="save-sentence" title={saved ? '★ เก็บประโยคนี้แล้ว' : '☆ เก็บประโยคนี้ไว้'} selected={saved} secondary
+                onPress={() => update({ phrases: saved ? phrases.filter(phrase => phrase.join() !== phraseId) : [...phrases, selected.map(w => w.id)] })} />
               <Action testID="restart-sentence" title="↺ เริ่มประโยคใหม่" secondary onPress={reset} />
             </View>
           </ScrollView> :
@@ -202,17 +243,33 @@ function CommunicationApp() {
               <Action testID="add-word" title="＋ เพิ่มบัตรคำ · รูปและเสียง" secondary disabled={loadFailed} onPress={() => {
                 stop(); commitSession({ ...sessionRef.current, armed: undefined }); setAdding(true);
               }} />
+              {stage === 'subject' && savedSentences.length > 0 && <View role="group" aria-label="ประโยคที่เก็บไว้" style={s.phrases}>
+                <Text accessibilityRole="header" aria-level={2} style={s.phrasesTitle}>ประโยคที่เก็บไว้</Text>
+                {savedSentences.map((sentence, i) => <Pressable key={i} testID={`phrase-${i}`} accessibilityRole="button" accessibilityLabel={sentence.map(wordName).join(' ')}
+                  onPress={() => openSentence(sentence)} style={s.phrase}>
+                  {sentence.map(word => <Picture key={word.id} word={word} size={36} />)}
+                  <Text style={s.phraseText}>{sentence.map(wordName).join(' ')}</Text>
+                </Pressable>)}
+              </View>}
               {selected.length > 0 && <Action title="↺ เริ่มใหม่" secondary onPress={reset} />}
               <Text style={s.footerNote}>{Platform.OS === 'web' ? 'ตัวอย่างบนเว็บ: บัตรคำที่เพิ่มจะหายไปเมื่อปิดหน้านี้' : 'รูปและเสียงของคุณเก็บอยู่ในอุปกรณ์นี้'}</Text>
             </View>} />}
       </View>
+      {loaded && <View role="navigation" aria-label="หน้าหลัก" style={s.nav}>{TABS.map(([id, emoji, label]) => <Pressable key={id} testID={`tab-${id}`}
+        accessibilityRole="button" accessibilityState={{ selected: tab === id }} aria-current={tab === id ? 'page' : undefined}
+        onPress={() => changeTab(id)} style={[s.tab, tab === id && s.currentTab]}>
+        <Picture word={{ emoji }} size={28} />
+        <Text style={[s.tabText, tab === id && s.currentStep]}>{label}</Text>
+      </Pressable>)}</View>}
       {adding && <AddWord stage={stage} onClose={() => setAdding(false)} onSave={async word => {
         await addWords([word]);
         setPage(Infinity); setAdding(false); // New cards go last: show the page they are on.
       }} />}
-      {settingsOpen && <Preferences value={preferences} words={custom} onRestore={addWords} disabled={loadFailed} onClose={() => setSettingsOpen(false)} onChange={next => {
-        stop(); setPreferences(next); latestData.current = { ...latestData.current, preferences: next }; persist();
-      }} />}
+      {settingsOpen && <Preferences value={preferences} words={custom} onRestore={addWords} usage={usage} hidden={hidden} disabled={loadFailed} onClose={() => setSettingsOpen(false)}
+        onHidden={next => update({ hidden: next })} onDelete={async word => {
+          await commitData(current => withoutWord(current, word.id));
+          reset(); deleteMedia(word.imageUri); deleteMedia(word.audioUri);
+        }} onChange={next => { stop(); update({ preferences: next }); }} />}
     </SafeAreaView>
   </MotionContext.Provider></ShapeContext.Provider></ThemeContext.Provider>;
 }
@@ -233,9 +290,15 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   sectionHeader: { marginVertical: 8, gap: 4 },
   headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 12 },
   reserved: { opacity: 0 }, // keeps the button's space, so the cards do not move when it appears
-  heading: { fontSize: 29, color: colors.ink, fontWeight: '800' }, description: { fontSize: 16, color: colors.muted },
+  heading: { fontSize: 29, color: colors.ink, fontWeight: '800' },
   instruction: { color: colors.primary, fontSize: 16, lineHeight: 26 }, grid: { gap: 12, paddingTop: 12, paddingBottom: 24 },
   footer: { marginTop: 12, gap: 6 }, footerNote: { color: colors.muted, fontSize: 14, textAlign: 'center', marginVertical: 12 },
+  phrases: { gap: 8, marginVertical: 12 }, phrasesTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  phrase: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 60, padding: 12, borderWidth: shape.border, borderColor: colors.line, borderRadius: shape.compact, backgroundColor: colors.surface },
+  phraseText: { fontSize: 19, fontWeight: '700', color: colors.ink },
+  nav: { flexDirection: 'row', gap: 4, padding: 6, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, width: '100%', maxWidth: 1100, alignSelf: 'center' },
+  tab: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: shape.compact, borderWidth: 2, borderColor: 'transparent' },
+  currentTab: { backgroundColor: colors.selected, borderColor: colors.primary }, tabText: { fontSize: 14, color: colors.muted, textAlign: 'center' },
   summary: { paddingTop: 26, paddingBottom: 30, gap: 14 },
   summaryCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginVertical: 12 },
 });

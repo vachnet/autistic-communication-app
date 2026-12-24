@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HEADING, expectAccessible, openApp, openSettings, pick } from './helpers';
+import { HEADING, expectAccessible, makePlan, openApp, openSettings, pick, saveSentence } from './helpers';
 
 test('mouse: four words make a sentence, then restart', async ({ page }) => {
   const errors: string[] = [];
@@ -26,6 +26,7 @@ test('one tap only listens; another card moves the confirmation', async ({ page 
 });
 
 test('tapping a card moves nothing on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 }); // A click scrolls a card that is partly behind the bottom bar.
   await openApp(page);
   const boxes = () => page.locator('[data-testid^="word-"], [data-testid^="word-"] img').evaluateAll(all => all.map(e => {
     const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round);
@@ -37,6 +38,7 @@ test('tapping a card moves nothing on the screen', async ({ page }) => {
 });
 
 test('without a Thai voice, the advice stays and nothing moves after a tap', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 }); // A click scrolls a card that is partly behind the bottom bar.
   await page.addInitScript(() => {
     speechSynthesis.getVoices = () => [{ name: 'English', lang: 'en-US', voiceURI: 'en', default: true, localService: true } as SpeechSynthesisVoice];
     speechSynthesis.speak = u => { setTimeout(() => u.onerror?.(new Event('error') as SpeechSynthesisErrorEvent), 20); };
@@ -251,4 +253,144 @@ test.describe('motion', () => {
     await expect(page.getByTestId('word-i')).toBeVisible();
     expect(await lowest(page)).toBe(1);
   });
+});
+
+/** Records what is spoken, and finishes each word at once. */
+const listen = async (page: import('@playwright/test').Page) => {
+  await page.addInitScript(() => {
+    (window as unknown as { said: string[] }).said = [];
+    speechSynthesis.speak = u => { (window as unknown as { said: string[] }).said.push(u.text); u.onend?.(new Event('end') as SpeechSynthesisEvent); };
+  });
+  return () => page.evaluate(() => (window as unknown as { said: string[] }).said.at(-1));
+};
+
+test('day plan and saved sentence survive a reload', async ({ page }) => {
+  await openApp(page);
+  await saveSentence(page);
+  await makePlan(page);
+  await page.getByTestId('plan-next').click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'ฉัน กลัว' })).toBeVisible();
+  await page.getByTestId('tab-today').click();
+  await expect(page.getByTestId('plan-0')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('word-act-play')).toBeVisible();
+});
+
+test('timer: blocks go out, it keeps running on another tab, and says when time is up', async ({ page }) => {
+  const said = await listen(page);
+  await page.clock.install();
+  await openApp(page);
+  await page.getByTestId('tab-today').click();
+  await page.getByTestId('timer-5').click();
+  await expect(page.getByTestId('timer-text')).toHaveText('เหลือประมาณ 5 นาที');
+  await page.clock.runFor(150_000);
+  await expect(page.getByTestId('timer-text')).toHaveText('เหลือประมาณ 3 นาที');
+  await page.getByTestId('tab-calm').click();
+  await page.clock.runFor(151_000);
+  await expect.poll(said).toBe('หมดเวลาแล้ว');
+  await page.getByTestId('tab-today').click();
+  await expect(page.getByTestId('timer-text')).toHaveText('หมดเวลาแล้ว');
+  await page.getByTestId('timer-stop').click();
+  await expect(page.getByTestId('timer-1')).toBeVisible();
+});
+
+test('choice board: needs two options, speaks the choice, and "none" is always there', async ({ page }) => {
+  const said = await listen(page);
+  await openApp(page);
+  await page.getByTestId('tab-activities').click();
+  await page.getByTestId('word-choice').click();
+  await page.getByTestId('word-milk').click();
+  await expect(page.getByTestId('choice-offer')).toBeDisabled();
+  for (const id of ['water', 'juice', 'rice', 'banana']) await page.getByTestId(`word-${id}`).click();
+  await page.getByTestId('choice-offer').click();
+  await expect(page.locator('[data-testid^="word-"]')).toHaveCount(5); // four at most, plus none
+  await page.getByTestId('word-choice-none').click();
+  await expect.poll(said).toBe('ไม่เอาเลย');
+});
+
+test('listen and find: the spoken word is always one of the pictures, and the right one is confirmed', async ({ page }) => {
+  const said = await listen(page);
+  await openApp(page);
+  await page.getByTestId('tab-activities').click();
+  await page.getByTestId('word-listen').click();
+  for (let round = 0; round < 5; round++) {
+    await expect(page.getByText('แตะรูปที่ได้ยิน')).toBeVisible();
+    await page.getByTestId('listen-again').click();
+    const target = await said();
+    const names = await page.locator('[data-testid^="word-"]').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
+    expect(names).toContain(target);
+    const wrong = names.find(n => n !== target)!;
+    await page.getByRole('button', { name: wrong, exact: true }).click();
+    await expect(page.getByText(`นี่คือ ${wrong}`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: target, exact: true }).click();
+    await expect(page.getByText(`✓ ใช่ นี่คือ ${target}`)).toBeVisible();
+    await page.getByTestId('listen-next').click();
+  }
+});
+
+test('every step guide and story can be read to the end, with its pictures', async ({ page }) => {
+  test.slow();
+  await openApp(page);
+  await page.getByTestId('tab-activities').click();
+  const guides = await page.locator('[data-testid^="word-guide-"]').evaluateAll(els => els.map(e => e.getAttribute('data-testid')!));
+  expect(guides).toHaveLength(8);
+  for (const id of guides) {
+    await page.getByTestId(id).click();
+    for (;;) {
+      await expect.poll(() => page.locator('main img, [role=main] img').first().evaluate(i => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const last = (await page.getByTestId('step-next').textContent())!.includes('เสร็จแล้ว');
+      await page.getByTestId('step-next').click();
+      if (last) break;
+    }
+    await expect(page.getByTestId(id)).toBeVisible();
+  }
+});
+
+test('calm corner: breathing changes only when started, and stops', async ({ page }) => {
+  await page.clock.install();
+  await openApp(page);
+  await page.getByTestId('tab-calm').click();
+  await page.getByTestId('breathe').click();
+  await expect(page.getByTestId('breath-text')).toHaveText('หายใจเข้า');
+  await page.clock.runFor(4100);
+  await expect(page.getByTestId('breath-text')).toHaveText('หายใจออก');
+  await page.getByTestId('breathe').click();
+  await page.clock.runFor(4100);
+  await expect(page.getByTestId('breath-text')).toContainText('วงกลมเติม');
+});
+
+test('hidden cards leave the board and come back', async ({ page }) => {
+  await openApp(page);
+  const toggle = async () => {
+    await openSettings(page);
+    await page.getByTestId('open-cards').click();
+    await page.getByRole('dialog').getByTestId('word-cat').click();
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await toggle();
+  await expect(page.getByTestId('word-cat')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('word-i')).toBeVisible();
+  await expect(page.getByTestId('word-cat')).toHaveCount(0);
+  await toggle();
+  await expect(page.getByTestId('word-cat')).toBeVisible();
+});
+
+test('changing tabs keeps the unfinished sentence', async ({ page }) => {
+  await openApp(page);
+  await pick(page, 'i');
+  await page.getByTestId('tab-calm').click();
+  await expect(page.getByRole('heading', { name: 'พักก่อนได้' })).toBeFocused();
+  await page.getByTestId('tab-talk').click();
+  await expect(page.getByTestId('selected-i')).toBeVisible();
+});
+
+for (const height of [568, 844]) test(`the speak button is on screen for a four-word sentence at ${height}px height`, async ({ page }) => {
+  await page.setViewportSize({ width: height < 600 ? 320 : 390, height });
+  await openApp(page);
+  for (const id of ['i', 'eat', 'rice', 'hot']) await pick(page, id);
+  const button = (await page.getByRole('button', { name: /พูดอีกครั้ง|หยุดเสียง/ }).boundingBox())!;
+  const nav = (await page.getByRole('navigation').boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(nav.y);
 });

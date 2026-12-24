@@ -27,3 +27,14 @@ export async function expectAccessible(page: Page) {
     .filter(({ r }) => r.width > 0 && (r.width < 44 || r.height < 44)).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
   expect.soft(small, 'touch targets under 44px').toEqual([]);
 }
+export async function saveSentence(page: Page) {
+  await pick(page, 'i');
+  await pick(page, 'scared');
+  await page.getByTestId('save-sentence').click();
+}
+export async function makePlan(page: Page, ids = ['eat', 'play', 'sleep']) {
+  await page.getByTestId('tab-today').click();
+  await page.getByTestId('plan-edit').click();
+  for (const id of ids) await page.getByTestId(`word-act-${id}`).click();
+  await page.getByTestId('plan-done').click();
+}

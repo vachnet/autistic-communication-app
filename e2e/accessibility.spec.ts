@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expectAccessible, openApp, openSettings, pick } from './helpers';
+import { expectAccessible, makePlan, openApp, openSettings, pick, saveSentence } from './helpers';
 
 const SCREENS = {
   subject: async () => {},
@@ -12,6 +12,21 @@ const SCREENS = {
   guide: async page => { await openSettings(page); await page.getByTestId('open-guide').click(); },
   'few cards': async page => { await openSettings(page); await page.getByRole('button', { name: '4 ใบ' }).click(); await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click(); },
   'add card': async page => { await page.getByTestId('add-word').click(); },
+  'saved sentence': async page => { await saveSentence(page); await page.getByTestId('restart-sentence').click(); await page.getByTestId('phrase-0').scrollIntoViewIfNeeded(); },
+  'empty day': async page => { await page.getByTestId('tab-today').click(); },
+  'edit day': async page => { await makePlan(page); await page.getByTestId('plan-edit').click(); },
+  'day with timer': async page => { await makePlan(page); await page.getByTestId('plan-next').click(); await page.getByTestId('timer-3').click(); },
+  activities: async page => { await page.getByTestId('tab-activities').click(); },
+  'choice setup': async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-choice').click(); await page.getByTestId('word-milk').click(); },
+  'choice offered': async page => {
+    await page.getByTestId('tab-activities').click(); await page.getByTestId('word-choice').click();
+    await page.getByTestId('word-milk').click(); await page.getByTestId('word-water').click(); await page.getByTestId('choice-offer').click(); await page.getByTestId('word-milk').click();
+  },
+  listen: async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-listen').click(); await page.locator('[data-testid^="word-"]').first().click(); },
+  steps: async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-guide-doctor').click(); await page.getByTestId('step-next').click(); },
+  calm: async page => { await page.getByTestId('tab-calm').click(); await page.getByTestId('breathe').click(); },
+  'manage cards': async page => { await openSettings(page); await page.getByTestId('open-cards').click(); await page.getByTestId('word-cat').last().click(); },
+  'word report': async page => { await pick(page, 'i'); await pick(page, 'eat'); await openSettings(page); await page.getByTestId('open-report').click(); },
 } satisfies Record<string, (page: import('@playwright/test').Page) => Promise<void>>;
 
 // 320px is also what a 1280px screen shows at 400% zoom (WCAG 1.4.10).

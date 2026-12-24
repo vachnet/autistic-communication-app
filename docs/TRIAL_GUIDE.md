@@ -42,6 +42,9 @@ Stop at once if the child is upset, covers their ears, pushes the device away or
 2. Is each picture clear? Check `เหนื่อย` against `นอน`, and `กลัว` against `เสียใจ`.
 3. The app has no quick words such as ไม่ / หยุด / ช่วยด้วย / เจ็บ. How much does this matter?
 4. Is anything in the parent guide wrong or missing?
+5. Are the step guides and stories (ไปหาหมอ, ตัดผม, เสียงดัง, แผนเปลี่ยน) worded in a way you would use? Do any promise something that may not happen?
+6. Is 🤢 clear for `ท้อง`, and are `ไม่ชอบ` and `ไม่เอา` different enough?
+7. Does the timer help the child wait, or make them anxious?
 
 ### Record (one row per family)
 

@@ -3,7 +3,8 @@ import { configure, fireEvent, render, screen, waitFor } from '@testing-library/
 import * as ReactNative from 'react-native';
 import App from '../App';
 import { speakWords } from '../src/playback';
-import { loadData, saveData } from '../src/storage';
+import { deleteMedia, loadData, saveData } from '../src/storage';
+import { emptyData } from '../src/storageCore';
 import { restoreCards } from '../src/backup';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -11,7 +12,7 @@ jest.mock('expo-speech', () => ({ getAvailableVoicesAsync: jest.fn(async () => [
 jest.mock('../src/playback', () => ({ speakWords: jest.fn(async () => {}), stopSpeaking: jest.fn(), setPlaybackVolume: jest.fn(), setSpeechRate: jest.fn() }));
 jest.mock('../src/backup', () => ({ backupCards: jest.fn(), restoreCards: jest.fn() }));
 jest.mock('../src/storage', () => ({
-  loadData: jest.fn(async () => ({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true } })),
+  loadData: jest.fn(async () => ({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true }, hidden: [], plan: [], phrases: [] })),
   saveData: jest.fn(async () => {}), keepMedia: jest.fn(), deleteMedia: jest.fn(),
 }));
 jest.mock('expo-audio', () => ({
@@ -22,7 +23,7 @@ jest.mock('expo-audio', () => ({
 }));
 configure({ asyncUtilTimeout: 5000 }); // The first render can take over a second on a busy machine.
 beforeEach(() => {
-  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true } });
+  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true }, hidden: [], plan: [], phrases: [] });
 });
 afterEach(() => { jest.restoreAllMocks(); });
 async function tapTwice(label: string) {
@@ -102,4 +103,52 @@ test.each([
   await tapTwice('ฉัน'); await tapTwice('กิน'); await tapTwice('ข้าว'); await tapTwice('ร้อน');
   expect(await screen.findByText('นี่คือสิ่งที่ฉันอยากบอก')).toBeTruthy();
   expect(screen.getByRole('button', { name: '↺ เริ่มประโยคใหม่' })).toBeTruthy();
+});
+test('pain names a body part and completes the sentence', async () => {
+  await render(<App />); await tapTwice('ฉัน'); await tapTwice('ปวด'); await tapTwice('ท้อง');
+  expect(await screen.findByText('นี่คือสิ่งที่ฉันอยากบอก')).toBeTruthy();
+  expect(jest.mocked(speakWords).mock.calls.at(-1)?.[0].map(w => w.id)).toEqual(['i', 'hurt', 'stomach']);
+});
+test('a saved sentence is spoken again with one tap and can be removed', async () => {
+  await render(<App />); await tapTwice('ฉัน'); await tapTwice('กลัว');
+  await fireEvent.press(await screen.findByTestId('save-sentence'));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ phrases: [['i', 'scared']] }));
+  await fireEvent.press(screen.getByTestId('restart-sentence'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'ฉัน กลัว' }));
+  expect(jest.mocked(speakWords).mock.calls.at(-1)?.[0].map(w => w.id)).toEqual(['i', 'scared']);
+  await fireEvent.press(screen.getByTestId('save-sentence'));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ phrases: [] }));
+});
+test('a day plan is made, moved, followed and restarted', async () => {
+  await render(<App />);
+  await fireEvent.press(await screen.findByTestId('tab-today'));
+  await fireEvent.press(screen.getByTestId('plan-edit'));
+  for (const id of ['eat', 'play', 'sleep']) await fireEvent.press(screen.getByTestId(`word-act-${id}`));
+  await fireEvent.press(screen.getByRole('button', { name: 'เลื่อน เล่น ขึ้น' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'เอา นอน ออก' }));
+  await fireEvent.press(screen.getByTestId('plan-done'));
+  await fireEvent.press(screen.getByTestId('plan-next'));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ plan: [{ id: 'act-play', done: true }, { id: 'act-eat', done: false }] }));
+  await fireEvent.press(screen.getByTestId('plan-next'));
+  expect(screen.getByText('✓ ทำครบแล้ว')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('plan-restart'));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ plan: [{ id: 'act-play', done: false }, { id: 'act-eat', done: false }] }));
+});
+test('an adult deletes a family card: confirmation first, then the card and its media go', async () => {
+  const card = { id: 'custom-9', stage: 'subject' as const, label: 'ยาย', emoji: '📷', imageUri: 'file:///a.jpg', audioUri: 'file:///a.m4a' };
+  jest.mocked(loadData).mockResolvedValue({ ...emptyData(), words: [card], phrases: [['custom-9', 'sleep']] });
+  await render(<App />); await screen.findByTestId('word-custom-9');
+  await fireEvent(screen.getByTestId('preferences'), 'longPress');
+  await fireEvent.press(screen.getByTestId('open-cards'));
+  await fireEvent.press(screen.getByTestId('delete-custom-9'));
+  expect(deleteMedia).not.toHaveBeenCalled();
+  jest.mocked(saveData).mockRejectedValueOnce(new Error('disk full'));
+  await fireEvent.press(screen.getByTestId('delete-yes-custom-9'));
+  expect(await screen.findByText('ลบไม่สำเร็จ บัตรยังอยู่')).toBeTruthy();
+  expect(deleteMedia).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('delete-custom-9'));
+  await fireEvent.press(screen.getByTestId('delete-yes-custom-9'));
+  expect(await screen.findByText('ลบบัตรแล้ว')).toBeTruthy();
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ words: [], phrases: [] }));
+  expect(jest.mocked(deleteMedia).mock.calls.map(c => c[0])).toEqual(['file:///a.jpg', 'file:///a.m4a']);
 });

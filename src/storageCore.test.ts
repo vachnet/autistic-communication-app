@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStorage, decodeData, encodeData, defaultPreferences, type SavedData } from './storageCore.ts';
+import { createStorage, emptyData, withoutWord, decodeData, encodeData, defaultPreferences, type SavedData } from './storageCore.ts';
 
 const resolve = (name: string) => `file:///current/Documents/${name}`;
-const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, motion: false } });
+const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, motion: false }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }, { id: 'custom-1', done: false }], phrases: [['i', 'sleep'], ['custom-1', 'sleep']] });
 test('empty storage provides safe initial values', () => {
-  assert.deepEqual(decodeData(null, resolve), { words: [], usage: {}, preferences: defaultPreferences() });
+  assert.deepEqual(decodeData(null, resolve), emptyData());
 });
 test('custom cards, frequencies and preferences round-trip with relative filenames', () => {
   const raw = encodeData(fixture());
@@ -15,6 +15,7 @@ test('custom cards, frequencies and preferences round-trip with relative filenam
   assert.equal(decoded.words[0].audioUri, resolve('custom-1.m4a'));
   assert.deepEqual(decoded.preferences, { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, motion: false });
   assert.equal(decoded.usage['custom-1'], 2);
+  assert.deepEqual([decoded.hidden, decoded.plan, decoded.phrases], [fixture().hidden, fixture().plan, fixture().phrases]);
 });
 test('old absolute iOS media paths rebase and old saves gain default preferences', () => {
   const old: Partial<SavedData> = fixture(); delete old.preferences;
@@ -86,4 +87,18 @@ test('read failures propagate instead of returning empty data that could overwri
   const storage = createStorage({ getItem: async () => { throw new Error('unavailable'); }, setItem: async () => { writes++; } }, resolve);
   await assert.rejects(storage.load(), /unavailable/);
   assert.equal(writes, 0);
+});
+test('saves from before day plans load with nothing hidden, planned or saved', () => {
+  const { words, usage, preferences } = fixture();
+  const result = decodeData(JSON.stringify({ words, usage, preferences }), resolve);
+  assert.deepEqual([result.hidden, result.plan, result.phrases], [[], [], []]);
+});
+test('damaged plans, hidden cards and sentences are rejected', () => {
+  for (const patch of [{ hidden: [1] }, { plan: [{ id: 'a' }] }, { plan: {} }, { phrases: ['i'] }, { phrases: null }]) {
+    assert.throws(() => decodeData(JSON.stringify({ ...fixture(), ...patch }), resolve));
+  }
+});
+test('deleting a family card removes it everywhere and touches nothing else', () => {
+  const next = withoutWord({ ...fixture(), usage: { i: 1, 'custom-1': 2 }, hidden: ['cat', 'custom-1'] }, 'custom-1');
+  assert.deepEqual(next, { ...fixture(), words: [], usage: { i: 1 }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }], phrases: [['i', 'sleep']] });
 });
