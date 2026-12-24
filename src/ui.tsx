@@ -1,9 +1,10 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useContext, useEffect, useRef } from 'react';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { Word } from './domain';
 import type { Palette, Shape } from './design';
 import { EMOJI_IMAGES } from './emojiImages';
-import { CardContext, MotionContext, useShape, useTheme } from './theme';
+import { CardContext, LabelContext, MotionContext, useShape, useTheme } from './theme';
+import { Text } from './text';
 
 export const focusable = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
 /** After the screen changes, keyboard and screen-reader focus go to its heading, not to nowhere. */
@@ -50,6 +51,7 @@ export function WordCard({ word, armed = false, onPress, chosen = false, compact
   const shape = useShape();
   const styles = createStyles(colors, shape);
   const size = useContext(CardContext);
+  const showLabel = useContext(LabelContext);
   const plain = note !== undefined;
   const hint = plain ? note : chosen ? '' : armed ? '✓ แตะอีกครั้ง' : word.audioUri ? '♫ เสียงของฉัน' : '';
   const name = word.label || `บัตรคำรูปภาพ ${position ?? ''}`;
@@ -58,7 +60,7 @@ export function WordCard({ word, armed = false, onPress, chosen = false, compact
     accessibilityState={{ selected: armed }} aria-pressed={chosen || (plain && !armed) ? undefined : armed} onPress={onPress}
     style={({ pressed }) => [styles.card, { minHeight: size.height, padding: size.inset + (armed ? shape.border - 3 : 0) }, armed && styles.armed, compact && styles.compact, width !== undefined && { width }, pressed && { borderColor: colors.ink }]}>
     <Picture word={word} size={compact ? 44 : Math.min(size.picture, (width ?? Infinity) - 2 * (size.inset + shape.border))} />
-    {!!word.label && <Text style={[styles.label, { fontSize: size.label }, compact && { fontSize: 17 }]}>{word.label}</Text>}
+    {!!word.label && showLabel && <Text style={[styles.label, { fontSize: size.label }, compact && { fontSize: 17 }]}>{word.label}</Text>}
     {/* The line is always there, so the picture does not move when the hint appears. */}
     {!chosen && <Text style={[styles.hint, { fontSize: size.hint }]}>{hint || ' '}</Text>}
   </Pressable>;
@@ -79,18 +81,13 @@ export function ScreenHeading({ children, level = 2 }: { children: string; level
 export function Body({ children }: { children: React.ReactNode }) {
   return <Text style={{ fontSize: 17, lineHeight: 28, color: useTheme().muted }}>{children}</Text>;
 }
-/** The way to an adult's screen. Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead.
- * It opens on release: on iOS, removing a button that is still held makes the next tap do nothing. */
-export function AdultDoor({ title, onOpen, testID }: { title: string; onOpen: () => void; testID: string }) {
-  const colors = useTheme();
-  const [asked, setAsked] = useState(false);
-  const [held, setHeld] = useState(false);
-  return <>
-    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} delayLongPress={800} onLongPress={() => setHeld(true)} onPressOut={() => { if (held) { setHeld(false); onOpen(); } }} onPress={() => setAsked(!asked)}
-      style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center', borderTopWidth: 1, borderColor: colors.line, marginTop: 14, paddingTop: 10 }}>
-      <Text style={{ fontSize: 15, color: colors.muted }}>{title} · {held ? 'ปล่อยได้แล้ว' : 'ผู้ใหญ่กดค้างเพื่อเปิด'}</Text></Pressable>
-    {asked && <Action testID={`${testID}-open`} title={`เปิดหน้า${title} (สำหรับผู้ใหญ่)`} secondary onPress={onOpen} />}
-  </>;
+/** For an adult: which cards the child sees. */
+export function ShowHide({ cards, hidden, onHidden, width, disabled = false }: { cards: Word[]; hidden: string[]; onHidden: (next: string[]) => void; width: number; disabled?: boolean }) {
+  return <Cards>{cards.map((word, i) => {
+    const off = hidden.includes(word.id);
+    return <WordCard key={word.id} word={word} armed={!off} note={off ? '✕ ซ่อนอยู่' : '✓ แสดง'} width={width} position={i + 1}
+      onPress={() => { if (!disabled) onHidden(off ? hidden.filter(id => id !== word.id) : [...hidden, word.id]); }} />;
+  })}</Cards>;
 }
 export function SmallButton({ title, label, onPress }: { title: string; label: string; onPress: () => void }) {
   const colors = useTheme();

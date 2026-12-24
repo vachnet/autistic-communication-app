@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { ACTIVITIES, CALM, GUIDES, NONE, TIME_UP } from '../src/activityCore';
 import { SEED_WORDS } from '../src/domain';
 
-export const HEADING = { summary: 'นี่คือสิ่งที่ฉันอยากบอก', settings: 'ปรับให้สบายตา' };
+export const HEADING = { summary: 'นี่คือสิ่งที่ฉันอยากบอก', settings: 'ตั้งค่า' };
 export async function openApp(page: Page) {
   await page.goto('app/');
   await expect(page.getByTestId('word-i')).toBeVisible();
@@ -16,7 +16,7 @@ export async function pick(page: Page, id: string) {
 }
 export async function openSettings(page: Page) {
   await page.getByTestId('preferences').click({ delay: 1000 });
-  await expect(page.getByRole('heading', { name: HEADING.settings })).toBeVisible();
+  await expect(page.getByRole('heading', { name: HEADING.settings, exact: true })).toBeVisible();
 }
 /** WCAG 2.2 A/AA rules plus axe best practices, page-wide sideways scrolling (1.4.10), and 44px targets (2.5.5). */
 export async function expectAccessible(page: Page) {
@@ -34,16 +34,18 @@ export async function saveSentence(page: Page) {
   await pick(page, 'scared');
   await page.getByTestId('save-sentence').click();
 }
-/** The adult's side of the day plan opens with a hold. */
-export async function openPlan(page: Page) {
-  await page.getByTestId('plan-edit').click({ delay: 1000 });
-  await expect(page.getByTestId('plan-done')).toBeVisible();
+/** The mode switch in settings; it changes every tab. */
+export async function adultMode(page: Page) {
+  await openSettings(page);
+  await page.getByTestId('mode-adult').click();
+  await expect(page.getByTestId('to-child')).toBeVisible();
 }
+export const childMode = (page: Page) => page.getByTestId('to-child').click();
 export async function makePlan(page: Page, ids = ['eat', 'play', 'sleep']) {
   await page.getByTestId('tab-today').click();
-  await openPlan(page);
+  await adultMode(page);
   for (const id of ids) await page.getByTestId(`word-act-${id}`).click();
-  await page.getByTestId('plan-done').click();
+  await childMode(page);
 }
 const SPOKEN = [...SEED_WORDS, ...ACTIVITIES, ...CALM, NONE, TIME_UP, ...GUIDES.flatMap(g => g.steps)];
 /** Replaces sound with a record of each clip and its speed. Every clip ends after `ms`. */
@@ -58,11 +60,6 @@ export async function trackVoice(page: Page, ms = 0) {
   const last = () => page.evaluate(() => (window as unknown as { voice: { id: string; rate: number }[] }).voice.at(-1));
   return { rate: async () => (await last())?.rate, said: async () => { const id = (await last())?.id; return SPOKEN.find(w => w.id === id)?.label; } };
 }
-export async function openPractice(page: Page) {
-  await page.getByTestId('tab-practice').click();
-  await page.getByTestId('practice-edit').click({ delay: 1000 });
-  await expect(page.getByTestId('practice-done')).toBeVisible();
-}
 /** Finishes one sentence: taps cards until the hint names the next one, as a child would. */
 export async function practise(page: Page, button: string) {
   await page.getByTestId(button).click();
@@ -73,4 +70,12 @@ export async function practise(page: Page, button: string) {
     await (await shown.count() ? shown : cards.filter({ hasNotText: '✓' }).first()).click();
   }
   await expect(page.getByTestId('practice-again')).toBeVisible();
+}
+/** An adult puts these on the choice board, then the child opens it. */
+export async function offer(page: Page, ids: string[]) {
+  await page.getByTestId('tab-activities').click();
+  await adultMode(page);
+  for (const id of ids) await page.getByTestId(`word-${id}`).click();
+  await childMode(page);
+  await page.getByTestId('word-choice').click();
 }

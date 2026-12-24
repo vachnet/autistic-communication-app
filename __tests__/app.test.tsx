@@ -23,12 +23,16 @@ jest.mock('expo-audio', () => ({
 }));
 configure({ asyncUtilTimeout: 5000 }); // The first render can take over a second on a busy machine.
 beforeEach(() => {
-  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true }, hidden: [], plan: [], phrases: [], practice: emptyData().practice, choices: [] });
+  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true }, hidden: [], plan: [], phrases: [], practice: emptyData().practice, choices: [] });
 });
 afterEach(() => { jest.restoreAllMocks(); });
 async function tapTwice(label: string) {
   const button = await screen.findByRole('button', { name: label });
   await fireEvent.press(button); await fireEvent.press(button);
+}
+async function adultMode() {
+  await fireEvent(screen.getByTestId('preferences'), 'longPress');
+  await fireEvent.press(screen.getByTestId('mode-adult'));
 }
 test('subject, verb, object and modifier screens lead to replayable summary and restart', async () => {
   await render(<App />);
@@ -67,24 +71,24 @@ test('restored family cards are saved and shown; a bad file changes nothing', as
   await fireEvent.press(screen.getByTestId('restore-cards'));
   expect(await screen.findByText('เพิ่มบัตรคำแล้ว 1 ใบ')).toBeTruthy();
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ words: [card] }));
-  await fireEvent.press(screen.getByRole('button', { name: 'กลับไปเลือกคำ' }));
+  await fireEvent.press(screen.getByTestId('close-settings'));
   expect(await screen.findByTestId('word-custom-9')).toBeTruthy();
 });
 test('palette and automatic speech preferences can be changed and saved', async () => {
   await render(<App />); await screen.findByRole('button', { name: 'ฉัน' });
   await fireEvent(screen.getByTestId('preferences'), 'longPress');
   await fireEvent.press(screen.getByRole('button', { name: 'ครีมอุ่น' }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
-  await fireEvent.press(screen.getAllByRole('switch')[0]);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true } }));
+  await fireEvent.press(screen.getByRole('switch', { name: 'พูดประโยคอัตโนมัติเมื่อเลือกเสร็จ' }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true } }));
   await fireEvent.press(screen.getByRole('button', { name: 'เบา' }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.4, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.4, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true } }));
   await fireEvent.press(screen.getByRole('button', { name: /กลาง/ }));
   await fireEvent.press(screen.getByRole('button', { name: /นุ่มนวล/ }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
-  await fireEvent.press(screen.getAllByRole('switch')[1]);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
-  await fireEvent.press(screen.getAllByRole('switch')[2]);
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true } }));
+  await fireEvent.press(screen.getByRole('switch', { name: 'เรียงบัตรคำตามที่ใช้บ่อย' }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true } }));
+  await fireEvent.press(screen.getByRole('switch', { name: 'ให้รูปค่อย ๆ ปรากฏ' }));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: expect.objectContaining({ motion: false }) }));
 });
 test('unreadable saved data shows an error and cannot be overwritten', async () => {
@@ -122,16 +126,16 @@ test('a saved sentence is spoken again with one tap and can be removed', async (
 test('a day plan is made, moved, followed and restarted', async () => {
   await render(<App />);
   await fireEvent.press(await screen.findByTestId('tab-today'));
-  await fireEvent(screen.getByTestId('plan-edit'), 'longPress'); await fireEvent(screen.getByTestId('plan-edit'), 'pressOut');
+  await adultMode();
   for (const id of ['eat', 'play', 'sleep']) await fireEvent.press(screen.getByTestId(`word-act-${id}`));
   await fireEvent.press(screen.getByRole('button', { name: 'เลื่อน เล่น ขึ้น' }));
   await fireEvent.press(screen.getByRole('button', { name: 'เอา นอน ออก' }));
-  await fireEvent.press(screen.getByTestId('plan-done'));
+  await fireEvent.press(screen.getByTestId('to-child'));
   await fireEvent.press(screen.getByTestId('plan-next'));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ plan: [{ id: 'act-play', done: true }, { id: 'act-eat', done: false }] }));
   await fireEvent.press(screen.getByTestId('plan-next'));
   expect(screen.getByText('✓ ทำครบแล้ว')).toBeTruthy();
-  await fireEvent(screen.getByTestId('plan-edit'), 'longPress'); await fireEvent(screen.getByTestId('plan-edit'), 'pressOut');
+  await adultMode();
   await fireEvent.press(screen.getByTestId('plan-restart'));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ plan: [{ id: 'act-play', done: false }, { id: 'act-eat', done: false }] }));
 });
@@ -149,8 +153,7 @@ test('an adult deletes a family card: confirmation first, then the card and its 
   const card = { id: 'custom-9', stage: 'subject' as const, label: 'ยาย', emoji: '📷', imageUri: 'file:///a.jpg', audioUri: 'file:///a.m4a' };
   jest.mocked(loadData).mockResolvedValue({ ...emptyData(), words: [card], phrases: [['custom-9', 'sleep']] });
   await render(<App />); await screen.findByTestId('word-custom-9');
-  await fireEvent(screen.getByTestId('preferences'), 'longPress');
-  await fireEvent.press(screen.getByTestId('open-cards'));
+  await adultMode();
   await fireEvent.press(screen.getByTestId('delete-custom-9'));
   expect(deleteMedia).not.toHaveBeenCalled();
   jest.mocked(saveData).mockRejectedValueOnce(new Error('disk full'));

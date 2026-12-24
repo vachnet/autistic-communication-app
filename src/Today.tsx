@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Steps } from './Activities';
 import { ACTIVITIES, guideFor, nowAndNext } from './activityCore';
 import { CARD_SIZES } from './design';
 import type { Word } from './domain';
 import { NOTE_LENGTH, type PlanItem } from './storageCore';
 import { CardContext, useTheme } from './theme';
-import { Action, AdultDoor, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, SmallButton, WordCard, wordName } from './ui';
+import { Text, TextInput } from './text';
+import { Action, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, SmallButton, WordCard, wordName } from './ui';
 
 export interface RunningTimer { endsAt: number; minutes: number }
 const BLOCKS = 10;
@@ -57,12 +58,11 @@ function Details({ item, onChange }: { item: Item; onChange: (patch: Partial<Pla
 }
 
 /** The child sees one thing to do now, its details, and what comes next. Everything that changes the plan is on the adult's side. */
-export default function Today({ plan, words, onChange, speak, autoSpeak, cardWidth, timer, onTimer, toTop }: {
-  plan: PlanItem[]; words: Word[]; onChange: (next: PlanItem[]) => void; speak: (words: Word[]) => void; autoSpeak: boolean; cardWidth: number;
+export default function Today({ adult, plan, words, onChange, speak, autoSpeak, cardWidth, timer, onTimer, toTop }: {
+  adult: boolean; plan: PlanItem[]; words: Word[]; onChange: (next: PlanItem[]) => void; speak: (words: Word[]) => void; autoSpeak: boolean; cardWidth: number;
   timer?: RunningTimer; onTimer: (next?: RunningTimer) => void; toTop: () => void;
 }) {
   const colors = useTheme();
-  const [adult, setAdult] = useState(false);
   const [opened, setOpened] = useState<number>();
   const [showSteps, setShowSteps] = useState(false);
   const choices = [...ACTIVITIES, ...words];
@@ -75,10 +75,10 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
   const [now, next] = nowAndNext(items).map(i => items[i]);
   const nowIndex = items.indexOf(now);
   // A new screen or a new activity starts at the top, or the child sees half a picture. Changes on the adult's side must not jump.
-  useEffect(toTop, [adult, showSteps, adult || nowIndex]);
+  useEffect(toTop, [showSteps, adult || nowIndex]);
 
   if (adult) return <View style={s.section}>
-    <ScreenHeading>จัดตาราง (ผู้ใหญ่)</ScreenHeading>
+    <ScreenHeading>จัดตารางวันนี้</ScreenHeading>
     <Body>แตะรูปด้านล่างเพื่อเพิ่ม เริ่มจาก 2–4 อย่างก็พอ</Body>
     {items.map((item, i) => { const { word, done, minutes, note } = item; return <View key={`${i}-${word.id}`} style={[s.item, { borderColor: colors.line, backgroundColor: done ? colors.soft : colors.surface }]}>
       <View style={s.itemRow}>
@@ -94,7 +94,6 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
       </View>
       {opened === i && <Details item={item} onChange={patch => change(i, patch)} />}
     </View>; })}
-    <Action testID="plan-done" title="✓ กลับไปหน้าของเด็ก" onPress={() => setAdult(false)} />
     {items.some(item => item.done) && <Action testID="plan-restart" title="↺ เริ่มวันใหม่" secondary onPress={() => save(items.map(item => ({ ...item, done: false })))} />}
     <Cards>{choices.map((word, i) => <WordCard key={word.id} word={word} note="＋ เพิ่ม" width={cardWidth} position={i + 1} onPress={() => save([...items, { id: word.id, done: false, word }])} />)}</Cards>
     <VisualTimer timer={timer} onChange={onTimer} />
@@ -109,7 +108,7 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
   </View>;
   return <View style={s.child}>
     <ScreenHeading>{now ? 'ตอนนี้' : 'วันนี้'}</ScreenHeading>
-    {!items.length ? <Notice>ยังไม่มีตารางวันนี้ ผู้ใหญ่ช่วยจัดให้ได้</Notice> : !now ? <Notice>✓ ทำครบแล้ว</Notice> : <>
+    {!items.length ? <Notice>ยังไม่มีตารางวันนี้ ผู้ใหญ่จัดให้ได้ในโหมดผู้ใหญ่</Notice> : !now ? <Notice>✓ ทำครบแล้ว</Notice> : <>
       <CardContext.Provider value={CARD_SIZES.large.card}><FadeIn key={`${nowIndex}-${now.id}`}>
         <WordCard word={now.word} armed note="♫ ฟัง" onPress={() => speak([now.word, ...now.note ? [{ id: 'plan-note', emoji: '', label: now.note, stage: 'object' as const }] : []])} />
       </FadeIn></CardContext.Provider>
@@ -133,7 +132,6 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
       <Picture word={item.word} size={32} />
       <Text style={[s.dayMark, { color: colors.primary }]}>{item.done ? '✓' : ' '}</Text>
     </View>)}</View>}
-    <AdultDoor testID="plan-edit" title="จัดตาราง" onOpen={() => { setOpened(undefined); setAdult(true); }} />
   </View>;
 }
 const s = StyleSheet.create({

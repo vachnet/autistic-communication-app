@@ -2,10 +2,15 @@ export const PALETTES = {
   sage: { name: 'เขียวอ่อน', ink: '#173C39', muted: '#425C57', primary: '#146B5C', paper: '#F4F7F2', surface: '#FAFCF8', soft: '#E3EEE6', selected: '#E6F3DF', line: '#748A80', onPrimary: '#FFFFFF', notice: '#FFF0CF', noticeInk: '#69480E' },
   sand: { name: 'ครีมอุ่น', ink: '#42352B', muted: '#665649', primary: '#765236', paper: '#F7F2E9', surface: '#FFFAF1', soft: '#EEE3D3', selected: '#F4DFC0', line: '#93816D', onPrimary: '#FFFFFF', notice: '#FFF0CF', noticeInk: '#69480E' },
   slate: { name: 'ฟ้าเทา', ink: '#263B4A', muted: '#475E6D', primary: '#365F7D', paper: '#EFF3F6', surface: '#F9FBFD', soft: '#E0E8F0', selected: '#D5E5F4', line: '#7B8D9C', onPrimary: '#FFFFFF', notice: '#FFF0CF', noticeInk: '#69480E' },
+  lavender: { name: 'ม่วงอ่อน', ink: '#332B47', muted: '#574D6E', primary: '#5E4A8C', paper: '#F5F2FA', surface: '#FCFAFF', soft: '#E9E2F4', selected: '#E3D8F5', line: '#85799B', onPrimary: '#FFFFFF', notice: '#FFF0CF', noticeInk: '#69480E' },
+  rose: { name: 'ชมพูหม่น', ink: '#452C34', muted: '#684B55', primary: '#8A4259', paper: '#FAF2F4', surface: '#FFFAFB', soft: '#F3E1E6', selected: '#F6D9E1', line: '#987782', onPrimary: '#FFFFFF', notice: '#FFF0CF', noticeInk: '#69480E' },
+  contrast: { name: 'ตัดกันชัด', ink: '#000000', muted: '#2B2B2B', primary: '#00307A', paper: '#FFFFFF', surface: '#FFFFFF', soft: '#EFEFEF', selected: '#FFE98A', line: '#000000', onPrimary: '#FFFFFF', notice: '#FFF0CF', noticeInk: '#4A3000' },
 } as const;
 export type PaletteId = keyof typeof PALETTES;
 export type Palette = { [K in keyof typeof PALETTES.sage]: string };
 export const MIN_TOUCH_SIZE = 48;
+export const TEXT_SIZES = { normal: { name: 'ปกติ', scale: 1 }, large: { name: 'ใหญ่', scale: 1.2 }, xlarge: { name: 'ใหญ่มาก', scale: 1.4 } } as const;
+export type TextSize = keyof typeof TEXT_SIZES;
 
 /** Medium gives a phone two cards per row, small about three, large one. `min` and `max` set the columns; the rest is drawn inside the card. */
 export const CARD_SIZES = {
