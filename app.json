@@ -9,7 +9,9 @@
     "experiments": { "baseUrl": "/autistic-communication-app/app" },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.communicatetogether.app"
+      "bundleIdentifier": "com.communicatetogether.app",
+      "buildNumber": "1",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
     },
     "android": {
       "package": "com.communicatetogether.app",

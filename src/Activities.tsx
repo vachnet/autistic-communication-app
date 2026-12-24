@@ -75,7 +75,7 @@ export default function Activities({ words, speak, stop, autoSpeak, cardWidth }:
   if (open) return <View style={s.section}>
     <Action testID="activities-back" title="กลับไปกิจกรรมทั้งหมด" secondary onPress={close} />
     {open === 'choice' ? <Choice words={[...words.filter(w => w.stage === 'object' && !w.tags?.includes('body')), ...ACTIVITIES]} speak={speak} cardWidth={cardWidth} />
-      : open === 'listen' ? <Listen words={words} speak={speak} cardWidth={cardWidth} />
+      : open === 'listen' ? <Listen words={words.filter(w => !w.tags?.includes('body'))} speak={speak} cardWidth={cardWidth} />
       : <Steps guide={open} speak={speak} autoSpeak={autoSpeak} onDone={close} />}
   </View>;
   const card = (id: string, emoji: string, label: string, next: 'choice' | 'listen' | Guide) =>

@@ -7,6 +7,7 @@ export const STAGE_LABELS: Record<Stage, string> = { subject: 'ใคร', verb:
 export interface Word {
   id: string;
   label: string;
+  /** The picture: an emoji, or `mulberry:<name>`. Both are bundled images, see emojiImages.ts. */
   emoji: string;
   stage: Stage;
   /** Meaning categories passed to the next stage. */
@@ -69,14 +70,14 @@ export const SEED_WORDS: Word[] = [
   { id: 'book', label: 'หนังสือ', emoji: '📚', stage: 'object', accepts: ['read', 'want', 'have'], tags: ['book'] },
   { id: 'bed', label: 'บนเตียง', emoji: '🛏️', stage: 'object', accepts: ['rest'], tags: ['place'] },
   // Nothing built in follows a body part, so choosing one completes the sentence.
-  { id: 'head', label: 'หัว', emoji: '😣', stage: 'object', accepts: ['pain'], tags: ['body'] },
-  { id: 'stomach', label: 'ท้อง', emoji: '🤢', stage: 'object', accepts: ['pain'], tags: ['body'] },
-  { id: 'tooth', label: 'ฟัน', emoji: '🦷', stage: 'object', accepts: ['pain'], tags: ['body'] },
-  { id: 'ear', label: 'หู', emoji: '👂', stage: 'object', accepts: ['pain'], tags: ['body'] },
-  { id: 'eye', label: 'ตา', emoji: '👁️', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'head', label: 'หัว', emoji: 'mulberry:headache', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'stomach', label: 'ท้อง', emoji: 'mulberry:stomach_ache', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'tooth', label: 'ฟัน', emoji: 'mulberry:toothache', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'ear', label: 'หู', emoji: 'mulberry:ear', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'eye', label: 'ตา', emoji: 'mulberry:eye', stage: 'object', accepts: ['pain'], tags: ['body'] },
   { id: 'hand', label: 'มือ', emoji: '✋', stage: 'object', accepts: ['pain'], tags: ['body'] },
-  { id: 'leg', label: 'ขา', emoji: '🦵', stage: 'object', accepts: ['pain'], tags: ['body'] },
-  { id: 'foot', label: 'เท้า', emoji: '🦶', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'leg', label: 'ขา', emoji: 'mulberry:leg', stage: 'object', accepts: ['pain'], tags: ['body'] },
+  { id: 'foot', label: 'เท้า', emoji: 'mulberry:foot', stage: 'object', accepts: ['pain'], tags: ['body'] },
 
   { id: 'hot', label: 'ร้อน', emoji: '♨️', stage: 'modifier', accepts: ['food', 'drink'], tags: ['quality'] },
   { id: 'cold', label: 'เย็น', emoji: '🧊', stage: 'modifier', accepts: ['food', 'drink'], tags: ['quality'] },

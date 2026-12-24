@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import * as Speech from 'expo-speech';
 import { STAGES, STAGE_LABELS as labels, SEED_WORDS, canFinish, getOptions, pageOf, type Stage, type Word } from './src/domain';
 import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type Session } from './src/session';
 import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
@@ -18,7 +17,9 @@ import Today, { type RunningTimer } from './src/Today';
 import Activities from './src/Activities';
 import Calm from './src/Calm';
 
-const TABS = [['talk', '💬', 'พูด'], ['today', '⏰', 'วันนี้'], ['activities', '🧩', 'กิจกรรม'], ['calm', '🧘', 'พัก']] as const;
+// One-colour icons, so the bar does not look like word cards. Material icons (Apache-2.0).
+const TABS = [['talk', require('./assets/icons/talk.png'), 'พูด'], ['today', require('./assets/icons/today.png'), 'วันนี้'],
+  ['activities', require('./assets/icons/activities.png'), 'กิจกรรม'], ['calm', require('./assets/icons/calm.png'), 'พัก']] as const;
 type Tab = (typeof TABS)[number][0];
 export default function App() { return <SafeAreaProvider><CommunicationApp /></SafeAreaProvider>; }
 function CommunicationApp() {
@@ -73,9 +74,6 @@ function CommunicationApp() {
     void loadData().then(saved => {
       if (active) { latestData.current = saved; setData(saved); setLoaded(true); }
     }).catch(() => { if (active) { setLoadFailed(true); setLoaded(true); setError('อ่านข้อมูลเดิมไม่ได้ บัตรคำเดิมจะไม่ถูกเขียนทับ กรุณาปิดและเปิดแอปใหม่'); } });
-    void Speech.getAvailableVoicesAsync().then(voices => {
-      if (active && !voices.some(v => v.language.startsWith('th'))) setError(previous => previous || 'ไม่พบเสียงภาษาไทย กรุณาติดตั้งเสียงภาษาไทยในการตั้งค่าเสียงของอุปกรณ์ บัตรคำที่บันทึกเสียงเองยังใช้ได้');
-    }).catch(() => {});
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
         audioRun.current++; stopSpeaking(); setSpeaking(false); setSpokenId(undefined);
@@ -119,7 +117,7 @@ function CommunicationApp() {
     const run = ++audioRun.current;
     setSpeaking(true);
     try { await speakWords(words, word => { if (mounted.current && run === audioRun.current) setSpokenId(word.id); }); }
-    catch { if (mounted.current && run === audioRun.current) setError(previous => previous || 'เล่นเสียงไม่ได้ กรุณาตรวจสอบเสียงภาษาไทยและระดับเสียงของอุปกรณ์'); }
+    catch { if (mounted.current && run === audioRun.current) setError(previous => previous || 'เล่นเสียงไม่ได้ กรุณาตรวจสอบระดับเสียงของอุปกรณ์'); }
     finally { if (mounted.current && run === audioRun.current) { setSpeaking(false); setSpokenId(undefined); } }
   };
   const speak = (spoken: Word[]) => void play(spoken);
@@ -255,10 +253,10 @@ function CommunicationApp() {
               <Text style={s.footerNote}>{Platform.OS === 'web' ? 'ตัวอย่างบนเว็บ: บัตรคำที่เพิ่มจะหายไปเมื่อปิดหน้านี้' : 'รูปและเสียงของคุณเก็บอยู่ในอุปกรณ์นี้'}</Text>
             </View>} />}
       </View>
-      {loaded && <View role="navigation" aria-label="หน้าหลัก" style={s.nav}>{TABS.map(([id, emoji, label]) => <Pressable key={id} testID={`tab-${id}`}
+      {loaded && <View role="navigation" aria-label="หน้าหลัก" style={s.nav}>{TABS.map(([id, icon, label]) => <Pressable key={id} testID={`tab-${id}`}
         accessibilityRole="button" accessibilityState={{ selected: tab === id }} aria-current={tab === id ? 'page' : undefined}
         onPress={() => changeTab(id)} style={[s.tab, tab === id && s.currentTab]}>
-        <Picture word={{ emoji }} size={28} />
+        <Image source={icon} style={{ width: 28, height: 28, tintColor: tab === id ? colors.primary : colors.muted }} />
         <Text style={[s.tabText, tab === id && s.currentStep]}>{label}</Text>
       </Pressable>)}</View>}
       {adding && <AddWord stage={stage} onClose={() => setAdding(false)} onSave={async word => {

@@ -16,6 +16,7 @@ function harness(overrides: Partial<PlaybackAdapter> = {}) {
     stopSpeech: async () => { events.push('stop'); },
     prepare: async () => { events.push('prepare'); },
     speak: (text, done, fail) => { spoken.push(text); completions.push(done); failures.push(fail); },
+    clip: () => undefined,
     player: () => ({
       play: () => { events.push('play'); }, remove: () => { events.push('remove'); },
       subscribe: done => { completions.push(done); return { remove: () => { events.push('unsubscribe'); } }; },
@@ -93,4 +94,11 @@ test('synchronous speech failures clear the watchdog and remain visible', async 
   const h = harness({ speak: () => { throw new Error('native speech failure'); } });
   await assert.rejects(h.controller.play([word('i')]), /native speech failure/);
   assert.equal(h.timers.size, 0);
+});
+test('a built-in clip replaces device speech, and a family recording replaces both', async () => {
+  const sources: string[] = [];
+  const player = (source: string) => { sources.push(source); return { play: () => {}, remove: () => {}, subscribe: (done: () => void) => { setImmediate(done); return { remove: () => {} }; } }; };
+  const h = harness({ clip: label => player(`clip:${label}`), player });
+  await h.controller.play([word('i'), recorded]);
+  assert.deepEqual(sources, ['clip:ฉัน', 'file:///custom.m4a']); assert.deepEqual(h.spoken, []);
 });

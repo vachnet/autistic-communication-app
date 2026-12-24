@@ -9,6 +9,8 @@ export interface PlaybackAdapter {
   stopSpeech(): Promise<void>;
   prepare(): Promise<void>;
   speak(text: string, done: () => void, failed: () => void): void;
+  /** The bundled recording of a built-in word, if there is one. */
+  clip(label: string): PlaybackPlayer | undefined;
   player(uri: string): PlaybackPlayer;
   schedule(callback: () => void, ms: number): unknown;
   clearTimer(timer: unknown): void;
@@ -51,8 +53,8 @@ export function createPlayback(adapter: PlaybackAdapter) {
         const cancel = () => finish();
         cancelCurrent = cancel;
         try {
-          if (word.audioUri) {
-            player = adapter.player(word.audioUri);
+          player = word.audioUri ? adapter.player(word.audioUri) : adapter.clip(word.label);
+          if (player) {
             subscription = player.subscribe(() => finish());
             if (finished) { subscription.remove(); return; }
             timer = adapter.schedule(() => finish(new Error('Audio timed out')), 60000);

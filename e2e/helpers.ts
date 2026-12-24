@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { ACTIVITIES, CALM, GUIDES, NONE, TIME_UP } from '../src/activityCore';
+import { SEED_WORDS } from '../src/domain';
 
 export const HEADING = { summary: 'นี่คือสิ่งที่ฉันอยากบอก', settings: 'ปรับให้สบายตา' };
 export async function openApp(page: Page) {
@@ -37,4 +39,17 @@ export async function makePlan(page: Page, ids = ['eat', 'play', 'sleep']) {
   await page.getByTestId('plan-edit').click();
   for (const id of ids) await page.getByTestId(`word-act-${id}`).click();
   await page.getByTestId('plan-done').click();
+}
+const SPOKEN = [...SEED_WORDS, ...ACTIVITIES, ...CALM, NONE, TIME_UP, ...GUIDES.flatMap(g => g.steps)];
+/** Replaces sound with a record of each clip and its speed. Every clip ends after `ms`. */
+export async function trackVoice(page: Page, ms = 0) {
+  await page.addInitScript(ms => {
+    const w = window as unknown as { voice: { id: string; rate: number }[] }; w.voice = [];
+    HTMLMediaElement.prototype.play = async function () {
+      w.voice.push({ id: this.src.split('/').pop()!.split('.')[0], rate: this.playbackRate });
+      setTimeout(() => { Object.defineProperty(this, 'ended', { value: true, configurable: true }); this.dispatchEvent(new Event('pause')); }, ms);
+    };
+  }, ms);
+  const last = () => page.evaluate(() => (window as unknown as { voice: { id: string; rate: number }[] }).voice.at(-1));
+  return { rate: async () => (await last())?.rate, said: async () => { const id = (await last())?.id; return SPOKEN.find(w => w.id === id)?.label; } };
 }
