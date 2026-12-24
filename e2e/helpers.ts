@@ -58,3 +58,19 @@ export async function trackVoice(page: Page, ms = 0) {
   const last = () => page.evaluate(() => (window as unknown as { voice: { id: string; rate: number }[] }).voice.at(-1));
   return { rate: async () => (await last())?.rate, said: async () => { const id = (await last())?.id; return SPOKEN.find(w => w.id === id)?.label; } };
 }
+export async function openPractice(page: Page) {
+  await page.getByTestId('tab-practice').click();
+  await page.getByTestId('practice-edit').click({ delay: 1000 });
+  await expect(page.getByTestId('practice-done')).toBeVisible();
+}
+/** Finishes one sentence: taps cards until the hint names the next one, as a child would. */
+export async function practise(page: Page, button: string) {
+  await page.getByTestId(button).click();
+  const cards = page.locator('[data-testid^="word-"]');
+  await expect(cards.first()).toBeVisible();
+  for (let tap = 0; tap < 20 && !await page.getByTestId('practice-again').isVisible(); tap++) {
+    const shown = cards.filter({ hasText: 'แตะรูปนี้' });
+    await (await shown.count() ? shown : cards.filter({ hasNotText: '✓' }).first()).click();
+  }
+  await expect(page.getByTestId('practice-again')).toBeVisible();
+}

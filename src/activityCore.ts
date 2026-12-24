@@ -1,4 +1,4 @@
-import type { Usage, Word } from './domain.ts';
+import { SEED_WORDS, type Usage, type Word } from './domain.ts';
 import type { PlanItem } from './storageCore.ts';
 
 /** Pictures outside the sentence rules. They are Words so the same card and voice code shows and speaks them. */
@@ -34,6 +34,10 @@ export const GUIDES: Guide[] = [
   guide('noise', '🔊', 'เสียงดัง', true, [['🔊', 'บางครั้งมีเสียงดังโดยที่เราไม่รู้ก่อน'], ['😨', 'บางคนตกใจ บางคนไม่ชอบ เป็นเรื่องปกติ'], ['🙉', 'เราปิดหู หรือใส่หูฟังได้'], ['🚶', 'เราเดินไปที่เงียบ ๆ กับผู้ใหญ่ได้'], ['🧘', 'เราพักได้นานเท่าที่ต้องการ']]),
   guide('change', '🔄', 'แผนเปลี่ยน', true, [['📅', 'วันนี้เรามีแผนไว้แล้ว'], ['🔄', 'บางครั้งแผนก็เปลี่ยน เช่น ฝนตก เลยไปสวนไม่ได้'], ['😢', 'เราอาจเสียใจหรือโกรธ เราบอกผู้ใหญ่ได้'], ['🤲', 'เราช่วยกันเลือกอย่างอื่นทำแทนได้']]),
 ];
+
+/** What a feeling is said with, and whether something may help with it. Being happy needs no help. */
+export const FEELINGS = SEED_WORDS.filter(w => w.tags?.includes('feeling'));
+export const needsHelp = (feeling: Word) => feeling.id !== 'happy';
 
 /** The steps or story that go with an activity in the day plan. */
 export const guideFor = (activityId: string) => GUIDES.find(g => g.card.id === activityId.replace(/^act-/, 'guide-'));

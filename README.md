@@ -31,9 +31,10 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 17. Say like, dislike, don't want, and where it hurts (eight body parts).
 18. Save a whole sentence and say it again with one tap.
 19. **Today:** the child sees one large picture of what to do now, its details (a note, a timer, the steps or story that go with it), one button for done, and what comes next. An adult holds the button at the bottom to choose and order activities, add a note and minutes, or start a new day. The timer is ten blocks that go out one by one.
-20. **Activities:** a choice board (two to four real options, and "none" is always there), listen and find the picture, four step-by-step guides (washing hands, brushing teeth, toilet, dressing), and four stories to read before something new (doctor, haircut, loud noise, a changed plan).
+20. **Activities:** name a feeling and ask for something that may help; a choice board that keeps the adult's two to four real options and says the choice as a sentence ("none" is always there); four step-by-step guides (washing hands, brushing teeth, toilet, dressing) that show how much is left; and four stories to read before something new (doctor, haircut, loud noise, a changed plan).
 21. **Rest:** cards to ask for a break, quiet, space, a hug, headphones or water, and slow breathing with circles that fill and empty.
-22. For adults, in settings: hide cards, delete family cards, and see which words are used. There are no scores, rewards or streaks. The word list leaves the phone only if the adult shares it.
+22. For adults, in settings: hide cards, delete family cards, and see which words are used. There are no scores or streaks. Stars and stickers exist only in Practice, and an adult can turn them off. The word list leaves the phone only if the adult shares it.
+23. **Practice:** the child hears a sentence and puts its cards in order. Sentences come from an adult, from what the child has already said, or from four starters. Help fades over three levels: the next card is shown, then not, then extra cards are mixed in. A different card is named, never marked wrong. Each finished sentence gives a star, five stars give a sticker the child chooses, and an adult can link a full board to a real activity. Stars are never taken away, and there is no clock. "Listen and find the picture" is here too.
 
 Why these: picture communication, visual supports (the day plan), task analysis (step guides) and social narratives (stories) are on the [list of 28 evidence-based practices for autistic children](https://autismpdc.fpg.unc.edu/ebps/). That evidence is about the practices, not about this app. No therapist has checked the Thai wording of the stories and guides yet.
 
@@ -154,9 +155,9 @@ For an existing repository, inspect and integrate its history first. Do not forc
 
 `npm run test:e2e` builds the web version and drives it in the installed Google Chrome with Playwright. It checks full sentences by mouse and by keyboard only, focus order, settings, fixed card positions, and every screen at 320, 390 and 1024 px (and every colour theme and look) against the axe WCAG 2.2 A/AA rules. The same tests run on GitHub for every pull request, and `main` is then published as the demo. Automated rules find only part of accessibility problems: screen-reader checks and trials with autistic users are still needed.
 
-`npm test` runs 64 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 23 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
+`npm test` runs 71 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 24 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
 
-The latest source check (24 December 2026) passed type checking, 64 unit tests and 23 component scenarios. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
+The latest source check (24 December 2026) passed type checking, 71 unit tests and 24 component scenarios. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
 
 Use the [family trial and phone checklist](docs/TRIAL_GUIDE.md) for trials and real devices. Device checks before everyday use:
 

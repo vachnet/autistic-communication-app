@@ -16,10 +16,12 @@ import Preferences from './src/Preferences';
 import Today, { type RunningTimer } from './src/Today';
 import Activities from './src/Activities';
 import Calm from './src/Calm';
+import Practice from './src/Practice';
+import { rememberSentence } from './src/practiceCore';
 
 // One-colour icons, so the bar does not look like word cards. Material icons (Apache-2.0).
 const TABS = [['talk', require('./assets/icons/talk.png'), 'พูด'], ['today', require('./assets/icons/today.png'), 'วันนี้'],
-  ['activities', require('./assets/icons/activities.png'), 'กิจกรรม'], ['calm', require('./assets/icons/calm.png'), 'พัก']] as const;
+  ['practice', require('./assets/icons/star.png'), 'ฝึก'], ['activities', require('./assets/icons/activities.png'), 'กิจกรรม'], ['calm', require('./assets/icons/calm.png'), 'พัก']] as const;
 type Tab = (typeof TABS)[number][0];
 export default function App() { return <SafeAreaProvider><CommunicationApp /></SafeAreaProvider>; }
 function CommunicationApp() {
@@ -34,7 +36,7 @@ function CommunicationApp() {
   const [tab, setTab] = useState<Tab>('talk');
   const [data, setData] = useState(emptyData);
   const latestData = useRef(data);
-  const { words: custom, usage, preferences, hidden, plan, phrases } = data;
+  const { words: custom, usage, preferences, hidden, plan, phrases, practice, choices } = data;
   const [timer, setTimer] = useState<RunningTimer>();
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -60,6 +62,7 @@ function CommunicationApp() {
   const mounted = useRef(true);
   const list = useRef<FlatList<Word>>(null);
   const tabScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const toTop = () => tabScroll.current?.scrollTo({ y: 0, animated: false });
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const focusedScreen = useRef('subject-false');
   const [speaking, setSpeaking] = useState(false);
@@ -139,9 +142,12 @@ function CommunicationApp() {
     const back = BackHandler.addEventListener('hardwareBackPress', () => { changeTab('talk'); return true; });
     return () => back.remove();
   }, [tab]);
+  /** Sentences the child makes can be practised later. */
+  const remember = (state: Session) => ({ practice: rememberSentence(latestData.current.practice, sentenceWords(state.selection).map(w => w.id)) });
   const finish = () => {
     const next = finishSentence(sessionRef.current);
     commitSession(next);
+    if (next.summary) update(remember(next));
     if (next.summary && preferences.autoSpeak) void play(sentenceWords(next.selection));
     else stop();
   };
@@ -154,7 +160,7 @@ function CommunicationApp() {
     if (next.confirmed) {
       stop();
       const { usage: counts } = latestData.current;
-      update({ usage: { ...counts, [word.id]: (counts[word.id] || 0) + 1 } });
+      update({ usage: { ...counts, [word.id]: (counts[word.id] || 0) + 1 }, ...state.summary ? remember(state) : {} });
       if (state.summary && preferences.autoSpeak) void play(sentenceWords(state.selection));
     } else if (next.playback.length) void play(next.playback);
   };
@@ -216,8 +222,9 @@ function CommunicationApp() {
           <ScrollView ref={tabScroll} key={tab} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" onContentSizeChange={measure} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
             {brand}
             {!!error && <Notice>{error}</Notice>}
-            {tab === 'today' ? <Today plan={plan} words={custom} onChange={next => update({ plan: next })} speak={speak} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} timer={timer} onTimer={next => { stop(); setTimer(next); }} toTop={() => tabScroll.current?.scrollTo({ y: 0, animated: false })} />
-              : tab === 'activities' ? <Activities words={words} speak={speak} stop={stop} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} />
+            {tab === 'today' ? <Today plan={plan} words={custom} onChange={next => update({ plan: next })} speak={speak} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} timer={timer} onTimer={next => { stop(); setTimer(next); }} toTop={toTop} />
+              : tab === 'activities' ? <Activities words={words} choices={choices} onChoices={next => update({ choices: next })} toTop={toTop} speak={speak} stop={stop} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} />
+              : tab === 'practice' ? <Practice practice={practice} phrases={phrases} words={words} cardWidth={layout.cardWidth} speak={speak} stop={stop} toTop={toTop} onChange={next => update({ practice: next })} />
               : <Calm speak={speak} cardWidth={layout.cardWidth} />}
           </ScrollView> : summary ?
           <ScrollView onContentSizeChange={measure} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>

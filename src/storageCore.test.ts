@@ -3,7 +3,8 @@ import test from 'node:test';
 import { createStorage, emptyData, withoutWord, decodeData, encodeData, defaultPreferences, type SavedData } from './storageCore.ts';
 
 const resolve = (name: string) => `file:///current/Documents/${name}`;
-const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, cardSize: 'large', motion: false }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }, { id: 'custom-1', done: false }], phrases: [['i', 'sleep'], ['custom-1', 'sleep']] });
+const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, cardSize: 'large', motion: false }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }, { id: 'custom-1', done: false }], phrases: [['i', 'sleep'], ['custom-1', 'sleep']], choices: ['water', 'custom-1'],
+  practice: { sentences: [['i', 'eat'], ['custom-1', 'eat']], recent: [['custom-1', 'sleep']], counts: { 'i eat': 2 }, stars: 3, stickers: ['🐕'], rewards: true, prize: 'act-play' } });
 test('empty storage provides safe initial values', () => {
   assert.deepEqual(decodeData(null, resolve), emptyData());
 });
@@ -100,7 +101,17 @@ test('damaged plans, hidden cards and sentences are rejected', () => {
 });
 test('deleting a family card removes it everywhere and touches nothing else', () => {
   const next = withoutWord({ ...fixture(), usage: { i: 1, 'custom-1': 2 }, hidden: ['cat', 'custom-1'] }, 'custom-1');
-  assert.deepEqual(next, { ...fixture(), words: [], usage: { i: 1 }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }], phrases: [['i', 'sleep']] });
+  assert.deepEqual(next, { ...fixture(), words: [], usage: { i: 1 }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }], phrases: [['i', 'sleep']], choices: ['water'],
+    practice: { ...fixture().practice, sentences: [['i', 'eat']], recent: [] } });
+});
+test('practice and choices are kept; older saves start empty; broken ones are rejected', () => {
+  const { practice, choices, ...older } = fixture();
+  const kept = decodeData(encodeData(fixture()), resolve);
+  assert.deepEqual([kept.practice, kept.choices], [practice, choices]);
+  assert.deepEqual(decodeData(JSON.stringify(older), resolve).practice, emptyData().practice);
+  for (const patch of [{ stars: -1 }, { counts: { a: 'x' } }, { sentences: ['i'] }, { stickers: [1] }, { rewards: 1 }, { prize: 5 }]) {
+    assert.throws(() => decodeData(JSON.stringify({ ...fixture(), practice: { ...practice, ...patch } }), resolve));
+  }
 });
 test('details an adult adds to the day plan are kept, and impossible ones are rejected', () => {
   const plan = [{ id: 'act-eat', done: false, minutes: 10, note: 'กินกับแม่' }];

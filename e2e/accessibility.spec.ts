@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expectAccessible, makePlan, openApp, openPlan, openSettings, pick, saveSentence } from './helpers';
+import { expectAccessible, makePlan, openApp, openPlan, openPractice, openSettings, pick, practise, saveSentence } from './helpers';
 
 const SCREENS = {
   subject: async () => {},
@@ -23,8 +23,13 @@ const SCREENS = {
     await page.getByTestId('tab-activities').click(); await page.getByTestId('word-choice').click();
     await page.getByTestId('word-milk').click(); await page.getByTestId('word-water').click(); await page.getByTestId('choice-offer').click(); await page.getByTestId('word-milk').click();
   },
-  listen: async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-listen').click(); await page.locator('[data-testid^="word-"]').first().click(); },
+  listen: async page => { await page.getByTestId('tab-practice').click(); await page.getByTestId('practice-find').click(); await page.locator('[data-testid^="word-"]').first().click(); },
   steps: async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-guide-doctor').click(); await page.getByTestId('step-next').click(); },
+  feelings: async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-feelings').click(); await page.getByTestId('word-scared').click(); await page.getByTestId('word-calm-hug').click(); },
+  practice: async page => { await saveSentence(page); await page.getByTestId('tab-practice').click(); await page.getByTestId('practice-edit').click(); },
+  'practice round': async page => { await page.getByTestId('tab-practice').click(); await page.getByTestId('practice-start').click(); await page.getByTestId('word-i').click(); },
+  'practice setup': async page => { await saveSentence(page); await openPractice(page); await page.getByTestId('word-i').click(); await page.getByTestId('word-eat').click(); },
+  'practice stickers': async page => { await page.getByTestId('tab-practice').click(); for (let i = 0; i < 5; i++) await practise(page, i ? 'practice-next' : 'practice-start'); },
   calm: async page => { await page.getByTestId('tab-calm').click(); await page.getByTestId('breathe').click(); },
   'manage cards': async page => { await openSettings(page); await page.getByTestId('open-cards').click(); await page.getByTestId('word-cat').last().click(); },
   'word report': async page => { await pick(page, 'i'); await pick(page, 'eat'); await openSettings(page); await page.getByTestId('open-report').click(); },

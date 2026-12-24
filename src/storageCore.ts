@@ -1,4 +1,5 @@
 import { STAGES, type Word, type Usage } from './domain.ts';
+import { emptyPractice, type Practice } from './practiceCore.ts';
 import { CARD_SIZES, PALETTES, type CardSize, type PaletteId } from './design.ts';
 
 export type Look = 'calm' | 'soft';
@@ -13,17 +14,28 @@ export interface SavedData {
   plan: PlanItem[];
   /** Saved sentences, as word ids in order. */
   phrases: string[][];
+  practice: Practice;
+  /** What the adult last put on the choice board. */
+  choices: string[];
 }
 export const SPEECH_RATES = { normal: 0.8, slow: 0.6 };
 export const CARDS_PER_PAGE = [0, 6, 4]; // 0 shows all
 export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: SPEECH_RATES.normal, cardsPerPage: 0, cardSize: 'medium', motion: true });
-export const emptyData = (): SavedData => ({ words: [], usage: {}, preferences: defaultPreferences(), hidden: [], plan: [], phrases: [] });
+export const emptyData = (): SavedData => ({ words: [], usage: {}, preferences: defaultPreferences(), hidden: [], plan: [], phrases: [], practice: emptyPractice(), choices: [] });
 export const STORAGE_KEY = 'communicate-together:v1';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const isPlanItem = (item: unknown): item is PlanItem => record(item) && typeof item.id === 'string' && typeof item.done === 'boolean' &&
   (item.minutes === undefined || (Number.isSafeInteger(item.minutes) && (item.minutes as number) > 0 && (item.minutes as number) <= 120)) &&
   (item.note === undefined || (typeof item.note === 'string' && item.note.length <= NOTE_LENGTH));
 const isIds = (value: unknown): value is string[] => Array.isArray(value) && value.every(id => typeof id === 'string');
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+function decodePractice(value: unknown): Practice {
+  if (!record(value)) throw new Error('Invalid practice');
+  const { sentences, recent, counts, stars, stickers, rewards, prize } = value;
+  if (![sentences, recent].every(list => Array.isArray(list) && list.every(isIds)) || !record(counts) || !Object.values(counts).every(isCount) ||
+    !isCount(stars) || !isIds(stickers) || typeof rewards !== 'boolean' || (prize !== undefined && typeof prize !== 'string')) throw new Error('Invalid practice');
+  return value as unknown as Practice;
+}
 function filename(uri: string): string {
   const name = uri.split('/').pop()!;
   if (!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(name)) throw new Error('Invalid media filename');
@@ -84,16 +96,17 @@ export function decodeData(raw: string | null, resolveMedia: (name: string) => s
     }
   }
   // Missing in saves from older versions.
-  const { hidden = [], plan = [], phrases = [] } = data;
-  if (!isIds(hidden) || !Array.isArray(phrases) || !phrases.every(isIds) ||
+  const { hidden = [], plan = [], phrases = [], practice = emptyPractice(), choices = [] } = data;
+  if (!isIds(hidden) || !isIds(choices) || !Array.isArray(phrases) || !phrases.every(isIds) ||
     !Array.isArray(plan) || !plan.every(isPlanItem)) throw new Error('Invalid saved data');
-  return { words, usage, preferences, hidden, plan, phrases };
+  return { words, usage, preferences, hidden, plan, phrases, practice: decodePractice(practice), choices };
 }
 /** Deleting a family card also removes it everywhere it was used. */
 export function withoutWord(data: SavedData, id: string): SavedData {
   const { [id]: _count, ...usage } = data.usage;
   return { ...data, usage, words: data.words.filter(w => w.id !== id), hidden: data.hidden.filter(h => h !== id),
-    plan: data.plan.filter(item => item.id !== id), phrases: data.phrases.filter(phrase => !phrase.includes(id)) };
+    plan: data.plan.filter(item => item.id !== id), phrases: data.phrases.filter(phrase => !phrase.includes(id)), choices: data.choices.filter(c => c !== id),
+    practice: { ...data.practice, sentences: data.practice.sentences.filter(ids => !ids.includes(id)), recent: data.practice.recent.filter(ids => !ids.includes(id)) } };
 }
 export function encodeData(data: SavedData) {
   const normalized = { ...data, words: data.words.map(w => ({ ...w,

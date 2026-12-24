@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Word } from './domain';
 import type { Palette, Shape } from './design';
@@ -78,6 +78,24 @@ export function ScreenHeading({ children, level = 2 }: { children: string; level
 }
 export function Body({ children }: { children: React.ReactNode }) {
   return <Text style={{ fontSize: 17, lineHeight: 28, color: useTheme().muted }}>{children}</Text>;
+}
+/** The way to an adult's screen. Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead. */
+export function AdultDoor({ title, onOpen, testID }: { title: string; onOpen: () => void; testID: string }) {
+  const colors = useTheme();
+  const [asked, setAsked] = useState(false);
+  return <>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} delayLongPress={800} onLongPress={onOpen} onPress={() => setAsked(!asked)}
+      style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center', borderTopWidth: 1, borderColor: colors.line, marginTop: 14, paddingTop: 10 }}>
+      <Text style={{ fontSize: 15, color: colors.muted }}>{title} · ผู้ใหญ่กดค้างเพื่อเปิด</Text></Pressable>
+    {asked && <Action testID={`${testID}-open`} title={`เปิดหน้า${title} (สำหรับผู้ใหญ่)`} secondary onPress={onOpen} />}
+  </>;
+}
+export function SmallButton({ title, label, onPress }: { title: string; label: string; onPress: () => void }) {
+  const colors = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', borderColor: colors.line, backgroundColor: colors.soft }}>
+    <Text style={{ color: colors.primary, fontSize: 18, fontWeight: '700' }}>{title}</Text>
+  </Pressable>;
 }
 export function Cards({ children }: { children: React.ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{children}</View>;
