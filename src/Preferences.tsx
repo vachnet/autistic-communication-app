@@ -94,6 +94,9 @@ export default function Preferences({ value, words, onChange, onRestore, onClose
         <Toggle label="เรียงบัตรคำตามที่ใช้บ่อย" on={value.sortByUse} disabled={disabled}
           onPress={() => onChange({ ...value, sortByUse: !value.sortByUse })} />
         <Text style={[s.body, { color: colors.muted }]}>เมื่อปิด บัตรคำอยู่ที่เดิมทุกครั้ง ช่วยให้จำตำแหน่งได้</Text>
+        <Toggle label="ให้รูปค่อย ๆ ปรากฏ" on={value.motion} disabled={disabled}
+          onPress={() => onChange({ ...value, motion: !value.motion })} />
+        <Text style={[s.body, { color: colors.muted }]}>เมื่อปิด รูปจะขึ้นทันที แอปจะปิดให้เองถ้าเครื่องตั้งค่าลดการเคลื่อนไหวไว้</Text>
         <Action testID="open-guide" title="คู่มือผู้ปกครอง: ใช้บัตรคำอย่างไร" secondary disabled={busy} onPress={() => setGuide(true)} />
         {/* The web demo does not keep added cards, so there is nothing to back up. */}
         {Platform.OS !== 'web' && <Backup words={words} onRestore={onRestore} disabled={disabled} setBusy={setBusy} />}

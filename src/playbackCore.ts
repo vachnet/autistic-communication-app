@@ -24,7 +24,7 @@ export function createPlayback(adapter: PlaybackAdapter) {
     cancelCurrent = undefined;
     void adapter.stopSpeech().catch(() => {});
   }
-  async function play(words: readonly Word[]) {
+  async function play(words: readonly Word[], onWord?: (word: Word) => void) {
     stop();
     const run = generation;
     await adapter.stopSpeech();
@@ -32,6 +32,7 @@ export function createPlayback(adapter: PlaybackAdapter) {
     await adapter.prepare();
     for (const word of words) {
       if (run !== generation) return;
+      onWord?.(word);
       await new Promise<void>((resolve, reject) => {
         let finished = false;
         let player: PlaybackPlayer | undefined;
