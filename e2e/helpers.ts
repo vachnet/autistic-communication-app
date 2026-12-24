@@ -34,9 +34,14 @@ export async function saveSentence(page: Page) {
   await pick(page, 'scared');
   await page.getByTestId('save-sentence').click();
 }
+/** The adult's side of the day plan opens with a hold. */
+export async function openPlan(page: Page) {
+  await page.getByTestId('plan-edit').click({ delay: 1000 });
+  await expect(page.getByTestId('plan-done')).toBeVisible();
+}
 export async function makePlan(page: Page, ids = ['eat', 'play', 'sleep']) {
   await page.getByTestId('tab-today').click();
-  await page.getByTestId('plan-edit').click();
+  await openPlan(page);
   for (const id of ids) await page.getByTestId(`word-act-${id}`).click();
   await page.getByTestId('plan-done').click();
 }

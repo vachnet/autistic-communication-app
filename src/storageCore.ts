@@ -3,7 +3,9 @@ import { CARD_SIZES, PALETTES, type CardSize, type PaletteId } from './design.ts
 
 export type Look = 'calm' | 'soft';
 export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number; speechRate: number; cardsPerPage: number; cardSize: CardSize; motion: boolean }
-export interface PlanItem { id: string; done: boolean }
+/** `minutes` and `note` are details an adult may add for the child. */
+export interface PlanItem { id: string; done: boolean; minutes?: number; note?: string }
+export const NOTE_LENGTH = 120;
 export interface SavedData {
   words: Word[]; usage: Usage; preferences: Preferences;
   /** Cards an adult took off the boards. */
@@ -18,6 +20,9 @@ export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpe
 export const emptyData = (): SavedData => ({ words: [], usage: {}, preferences: defaultPreferences(), hidden: [], plan: [], phrases: [] });
 export const STORAGE_KEY = 'communicate-together:v1';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const isPlanItem = (item: unknown): item is PlanItem => record(item) && typeof item.id === 'string' && typeof item.done === 'boolean' &&
+  (item.minutes === undefined || (Number.isSafeInteger(item.minutes) && (item.minutes as number) > 0 && (item.minutes as number) <= 120)) &&
+  (item.note === undefined || (typeof item.note === 'string' && item.note.length <= NOTE_LENGTH));
 const isIds = (value: unknown): value is string[] => Array.isArray(value) && value.every(id => typeof id === 'string');
 function filename(uri: string): string {
   const name = uri.split('/').pop()!;
@@ -81,8 +86,8 @@ export function decodeData(raw: string | null, resolveMedia: (name: string) => s
   // Missing in saves from older versions.
   const { hidden = [], plan = [], phrases = [] } = data;
   if (!isIds(hidden) || !Array.isArray(phrases) || !phrases.every(isIds) ||
-    !Array.isArray(plan) || !plan.every(item => record(item) && typeof item.id === 'string' && typeof item.done === 'boolean')) throw new Error('Invalid saved data');
-  return { words, usage, preferences, hidden, plan: plan as PlanItem[], phrases };
+    !Array.isArray(plan) || !plan.every(isPlanItem)) throw new Error('Invalid saved data');
+  return { words, usage, preferences, hidden, plan, phrases };
 }
 /** Deleting a family card also removes it everywhere it was used. */
 export function withoutWord(data: SavedData, id: string): SavedData {

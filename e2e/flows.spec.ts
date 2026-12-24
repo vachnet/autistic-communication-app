@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HEADING, expectAccessible, makePlan, openApp, openSettings, pick, saveSentence, trackVoice } from './helpers';
+import { HEADING, expectAccessible, makePlan, openApp, openPlan, openSettings, pick, saveSentence, trackVoice } from './helpers';
 
 test('mouse: four words make a sentence, then restart', async ({ page }) => {
   const errors: string[] = [];
@@ -258,8 +258,42 @@ test('day plan and saved sentence survive a reload', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: 'ฉัน กลัว' })).toBeVisible();
   await page.getByTestId('tab-today').click();
-  await expect(page.getByTestId('plan-0')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('word-act-play')).toBeVisible();
+  await expect(page.getByRole('listitem', { name: 'กินข้าว ทำแล้ว' })).toBeVisible();
+});
+
+test('the child sees what to do now with its details; the plan changes only on the adult side', async ({ page }) => {
+  await openApp(page);
+  await makePlan(page, ['brush', 'doctor', 'play']);
+  await expect(page.locator('[data-testid^="word-"]')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'ตอนนี้' })).toBeInViewport({ ratio: 1 });
+  for (const id of ['plan-restart', 'plan-note', 'timer-5', 'plan-0']) await expect(page.getByTestId(id)).toHaveCount(0);
+  await openPlan(page);
+  await page.getByTestId('plan-0').click();
+  await page.getByTestId('plan-note').fill('แปรงกับแม่');
+  await page.getByTestId('plan-minutes-5').click();
+  await page.getByTestId('plan-done').click();
+  await page.reload();
+  await page.getByTestId('tab-today').click();
+  await expect(page.getByText('แปรงกับแม่')).toBeVisible();
+  await page.getByTestId('plan-timer').click();
+  await expect(page.getByTestId('timer-text')).toHaveText('เหลือประมาณ 5 นาที');
+  await expect(page.getByTestId('timer-stop')).toHaveCount(0);
+  await page.getByTestId('plan-steps').click();
+  for (let i = 0; i < 5; i++) await page.getByTestId('step-next').click();
+  await expect(page.getByTestId('word-act-doctor')).toBeVisible(); // The last step finishes the activity and its timer.
+  await expect(page.getByTestId('timer-text')).toHaveCount(0);
+  await page.getByTestId('plan-steps').click();
+  for (let i = 0; i < 5; i++) await page.getByTestId('step-next').click();
+  await expect(page.getByTestId('word-act-doctor')).toBeVisible(); // A story is only read, not done.
+});
+
+test('the adult side of the plan opens from the keyboard', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('tab-today').click();
+  await page.getByTestId('plan-edit').press('Enter');
+  await page.getByTestId('plan-edit-open').press('Enter');
+  await expect(page.getByTestId('plan-done')).toBeVisible();
 });
 
 test('timer: blocks go out, it keeps running on another tab, and says when time is up', async ({ page }) => {
@@ -267,6 +301,7 @@ test('timer: blocks go out, it keeps running on another tab, and says when time 
   await page.clock.install();
   await openApp(page);
   await page.getByTestId('tab-today').click();
+  await openPlan(page);
   await page.getByTestId('timer-5').click();
   await expect(page.getByTestId('timer-text')).toHaveText('เหลือประมาณ 5 นาที');
   await page.clock.runFor(150_000);
@@ -277,7 +312,7 @@ test('timer: blocks go out, it keeps running on another tab, and says when time 
   await page.getByTestId('tab-today').click();
   await expect(page.getByTestId('timer-text')).toHaveText('หมดเวลาแล้ว');
   await page.getByTestId('timer-stop').click();
-  await expect(page.getByTestId('timer-1')).toBeVisible();
+  await expect(page.getByTestId('timer-text')).toHaveCount(0);
 });
 
 test('choice board: needs two options, speaks the choice, and "none" is always there', async ({ page }) => {

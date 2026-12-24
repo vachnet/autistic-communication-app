@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expectAccessible, makePlan, openApp, openSettings, pick, saveSentence } from './helpers';
+import { expectAccessible, makePlan, openApp, openPlan, openSettings, pick, saveSentence } from './helpers';
 
 const SCREENS = {
   subject: async () => {},
@@ -14,8 +14,9 @@ const SCREENS = {
   'add card': async page => { await page.getByTestId('add-word').click(); },
   'saved sentence': async page => { await saveSentence(page); await page.getByTestId('restart-sentence').click(); await page.getByTestId('phrase-0').scrollIntoViewIfNeeded(); },
   'empty day': async page => { await page.getByTestId('tab-today').click(); },
-  'edit day': async page => { await makePlan(page); await page.getByTestId('plan-edit').click(); },
-  'day with timer': async page => { await makePlan(page); await page.getByTestId('plan-next').click(); await page.getByTestId('timer-3').click(); },
+  'edit day': async page => { await makePlan(page); await openPlan(page); await page.getByTestId('plan-0').click(); },
+  day: async page => { await makePlan(page, ['toilet', 'doctor', 'sleep']); await page.getByTestId('plan-edit').click(); },
+  'day with timer': async page => { await makePlan(page); await page.getByTestId('plan-next').click(); await openPlan(page); await page.getByTestId('timer-3').click(); await page.getByTestId('plan-done').click(); },
   activities: async page => { await page.getByTestId('tab-activities').click(); },
   'choice setup': async page => { await page.getByTestId('tab-activities').click(); await page.getByTestId('word-choice').click(); await page.getByTestId('word-milk').click(); },
   'choice offered': async page => {

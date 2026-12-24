@@ -59,6 +59,7 @@ function CommunicationApp() {
   const audioRun = useRef(0);
   const mounted = useRef(true);
   const list = useRef<FlatList<Word>>(null);
+  const tabScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const focusedScreen = useRef('subject-false');
   const [speaking, setSpeaking] = useState(false);
@@ -212,10 +213,10 @@ function CommunicationApp() {
       <StatusBar style="dark" />
       <View role="main" aria-label="บัตรคำช่วยสื่อสาร" style={s.container}>
         {!loaded ? <ActivityIndicator size="large" accessibilityLabel="กำลังเปิดบัตรคำ" /> : tab !== 'talk' ?
-          <ScrollView key={tab} onContentSizeChange={measure} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
+          <ScrollView ref={tabScroll} key={tab} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" onContentSizeChange={measure} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
             {brand}
             {!!error && <Notice>{error}</Notice>}
-            {tab === 'today' ? <Today plan={plan} words={custom} onChange={next => update({ plan: next })} speak={speak} cardWidth={layout.cardWidth} timer={timer} onTimer={next => { stop(); setTimer(next); }} />
+            {tab === 'today' ? <Today plan={plan} words={custom} onChange={next => update({ plan: next })} speak={speak} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} timer={timer} onTimer={next => { stop(); setTimer(next); }} toTop={() => tabScroll.current?.scrollTo({ y: 0, animated: false })} />
               : tab === 'activities' ? <Activities words={words} speak={speak} stop={stop} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} />
               : <Calm speak={speak} cardWidth={layout.cardWidth} />}
           </ScrollView> : summary ?
