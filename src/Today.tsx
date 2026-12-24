@@ -6,7 +6,7 @@ import { CARD_SIZES } from './design';
 import type { Word } from './domain';
 import { NOTE_LENGTH, type PlanItem } from './storageCore';
 import { CardContext, useTheme } from './theme';
-import { Action, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, WordCard, wordName } from './ui';
+import { Action, AdultDoor, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, SmallButton, WordCard, wordName } from './ui';
 
 export interface RunningTimer { endsAt: number; minutes: number }
 const BLOCKS = 10;
@@ -63,7 +63,6 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
 }) {
   const colors = useTheme();
   const [adult, setAdult] = useState(false);
-  const [asked, setAsked] = useState(false);
   const [opened, setOpened] = useState<number>();
   const [showSteps, setShowSteps] = useState(false);
   const choices = [...ACTIVITIES, ...words];
@@ -90,12 +89,12 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
             <Text style={[s.itemNote, { color: colors.muted }]}>{[minutes && `${minutes} นาที`, note].filter(Boolean).join(' · ') || 'แตะเพื่อใส่รายละเอียด'}</Text>
           </View>
         </Pressable>
-        {i > 0 && <Small label={`เลื่อน ${wordName(word)} ขึ้น`} title="▲" onPress={() => rearrange(items.map((other, j) => j === i - 1 ? item : j === i ? items[i - 1] : other))} />}
-        <Small label={`เอา ${wordName(word)} ออก`} title="✕" onPress={() => rearrange(items.filter((_, j) => j !== i))} />
+        {i > 0 && <SmallButton label={`เลื่อน ${wordName(word)} ขึ้น`} title="▲" onPress={() => rearrange(items.map((other, j) => j === i - 1 ? item : j === i ? items[i - 1] : other))} />}
+        <SmallButton label={`เอา ${wordName(word)} ออก`} title="✕" onPress={() => rearrange(items.filter((_, j) => j !== i))} />
       </View>
       {opened === i && <Details item={item} onChange={patch => change(i, patch)} />}
     </View>; })}
-    <Action testID="plan-done" title="✓ กลับไปหน้าของเด็ก" onPress={() => { setAdult(false); setAsked(false); }} />
+    <Action testID="plan-done" title="✓ กลับไปหน้าของเด็ก" onPress={() => setAdult(false)} />
     {items.some(item => item.done) && <Action testID="plan-restart" title="↺ เริ่มวันใหม่" secondary onPress={() => save(items.map(item => ({ ...item, done: false })))} />}
     <Cards>{choices.map((word, i) => <WordCard key={word.id} word={word} note="＋ เพิ่ม" width={cardWidth} position={i + 1} onPress={() => save([...items, { id: word.id, done: false, word }])} />)}</Cards>
     <VisualTimer timer={timer} onChange={onTimer} />
@@ -108,7 +107,6 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
     {/* Reading the story about the doctor is not the visit itself, so only step guides finish the activity. */}
     <Steps guide={guide} speak={speak} autoSpeak={autoSpeak} onDone={() => { setShowSteps(false); if (!guide.story) finish(); }} />
   </View>;
-  const openAdult = () => { setOpened(undefined); setAdult(true); };
   return <View style={s.child}>
     <ScreenHeading>{now ? 'ตอนนี้' : 'วันนี้'}</ScreenHeading>
     {!items.length ? <Notice>ยังไม่มีตารางวันนี้ ผู้ใหญ่ช่วยจัดให้ได้</Notice> : !now ? <Notice>✓ ทำครบแล้ว</Notice> : <>
@@ -130,22 +128,13 @@ export default function Today({ plan, words, onChange, speak, autoSpeak, cardWid
       </Pressable>}
     </>}
     {!now && timer && <VisualTimer child timer={timer} onChange={onTimer} />}
-    {items.length > 2 && <View role="list" aria-label="ทั้งวัน" style={s.strip}>{items.map((item, i) => <View key={i} role="listitem" aria-label={`${wordName(item.word)}${item.done ? ' ทำแล้ว' : item === now ? ' ตอนนี้' : ''}`}
+    {items.length > 2 && <View role="list" aria-label="ทั้งวัน" style={s.strip}>{items.map((item, i) => <View key={i} accessible role="listitem" aria-label={`${wordName(item.word)}${item.done ? ' ทำแล้ว' : item === now ? ' ตอนนี้' : ''}`}
       style={[s.day, { borderColor: item === now ? colors.primary : 'transparent' }]}>
       <Picture word={item.word} size={32} />
       <Text style={[s.dayMark, { color: colors.primary }]}>{item.done ? '✓' : ' '}</Text>
     </View>)}</View>}
-    <Pressable testID="plan-edit" accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} delayLongPress={800} onLongPress={openAdult} onPress={() => setAsked(!asked)}
-      style={[s.adult, { borderColor: colors.line }]}><Text style={[s.itemNote, { color: colors.muted }]}>จัดตาราง · ผู้ใหญ่กดค้างเพื่อเปิด</Text></Pressable>
-    {/* Holding is hard for some hands and impossible on a keyboard, so a tap offers a second button instead. */}
-    {asked && <Action testID="plan-edit-open" title="เปิดหน้าจัดตาราง (สำหรับผู้ใหญ่)" secondary onPress={openAdult} />}
+    <AdultDoor testID="plan-edit" title="จัดตาราง" onOpen={() => { setOpened(undefined); setAdult(true); }} />
   </View>;
-}
-function Small({ title, label, onPress }: { title: string; label: string; onPress: () => void }) {
-  const colors = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[s.small, { borderColor: colors.line, backgroundColor: colors.soft }]}>
-    <Text style={{ color: colors.primary, fontSize: 18, fontWeight: '700' }}>{title}</Text>
-  </Pressable>;
 }
 const s = StyleSheet.create({
   section: { gap: 14 }, child: { gap: 14, width: '100%', maxWidth: 600, alignSelf: 'center' }, title: { fontSize: 20, fontWeight: '800' },
@@ -155,7 +144,6 @@ const s = StyleSheet.create({
   note: { fontSize: 22, lineHeight: 36, fontWeight: '700', textAlign: 'center' },
   steps: { borderWidth: 1.5, borderRadius: 16, padding: 14, gap: 10 }, strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   next: { flex: 0, paddingHorizontal: 14, minHeight: 60 }, day: { alignItems: 'center', borderWidth: 2, borderRadius: 12, padding: 5 }, dayMark: { fontSize: 15, lineHeight: 20, fontWeight: '800' },
-  adult: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderTopWidth: 1, marginTop: 14, paddingTop: 10 },
   small: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   blocks: { flexDirection: 'row', gap: 6 }, block: { flex: 1, height: 44, borderRadius: 8, borderWidth: 2 }, timerText: { fontSize: 20, fontWeight: '700', textAlign: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, grow: { flexGrow: 1, flexShrink: 1 },

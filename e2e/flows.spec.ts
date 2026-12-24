@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HEADING, expectAccessible, makePlan, openApp, openPlan, openSettings, pick, saveSentence, trackVoice } from './helpers';
+import { HEADING, expectAccessible, makePlan, openApp, openPlan, openPractice, openSettings, pick, practise, saveSentence, trackVoice } from './helpers';
 
 test('mouse: four words make a sentence, then restart', async ({ page }) => {
   const errors: string[] = [];
@@ -327,13 +327,70 @@ test('choice board: needs two options, speaks the choice, and "none" is always t
   await expect(page.locator('[data-testid^="word-"]')).toHaveCount(5); // four at most, plus none
   await page.getByTestId('word-choice-none').click();
   await expect.poll(said).toBe('ไม่เอาเลย');
+  await page.getByTestId('word-milk').click();
+  await expect(page.getByTestId('said')).toContainText('ฉัน ต้องการ');
+  await page.reload(); // The board stays ready for the child.
+  await page.getByTestId('tab-activities').click();
+  await page.getByTestId('word-choice').click();
+  await expect(page.locator('[data-testid^="word-"]')).toHaveCount(5);
+});
+
+test('a feeling is said as a sentence, with something that may help', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('tab-activities').click();
+  await page.getByTestId('word-feelings').click();
+  await page.getByTestId('word-scared').click();
+  await page.getByTestId('word-calm-hug').click();
+  await expect(page.getByTestId('said')).toContainText('ฉัน กลัว ขอกอดหน่อย');
+  await page.getByTestId('feeling-change').click();
+  await page.getByTestId('word-happy').click();
+  await expect(page.locator('[data-testid^="word-"]')).toHaveCount(0);
+});
+
+test('practice: help fades, another card is named and not punished, and five stars become a sticker that stays', async ({ page }) => {
+  test.slow();
+  await openApp(page);
+  await openPractice(page);
+  for (const id of ['i', 'go', 'school']) await page.getByTestId(`word-${id}`).click();
+  await page.getByTestId('practice-add').click();
+  await page.getByTestId('word-act-play').click(); // the real activity for a full board
+  await page.getByTestId('practice-done').click();
+  await expect(page.locator('[data-testid^="practice-set-"]')).toHaveCount(1);
+  await page.getByTestId('practice-start').click();
+  await expect(page.locator('[data-testid^="word-"]')).toHaveCount(3);
+  await page.getByTestId('word-school').click();
+  await expect(page.getByText('นี่คือ โรงเรียน · ลองแตะ ฉัน')).toBeVisible();
+  for (const id of ['i', 'go', 'school']) await page.getByTestId(`word-${id}`).click();
+  await expect(page.getByRole('img', { name: 'ดาว 1 จาก 5 ดวง' })).toBeVisible();
+  await page.getByTestId('practice-next').click();
+  await expect(page.getByText('แตะรูปนี้')).toHaveCount(0); // level 2: no hint until it is needed
+  await page.getByTestId('practice-back').click();
+  for (let i = 0; i < 4; i++) await practise(page, i ? 'practice-next' : 'practice-start');
+  await expect(page.getByText('ได้ทำสิ่งนี้แล้ว: เล่น')).toBeVisible();
+  await page.getByTestId('sticker-1').click();
+  await expect(page.getByRole('img', { name: 'ดาว 0 จาก 5 ดวง' })).toBeVisible();
+  await page.reload();
+  await page.getByTestId('tab-practice').click();
+  await expect(page.getByRole('img', { name: 'สติกเกอร์ 1 อัน' })).toBeVisible();
+});
+
+test('practice offers sentences the child has made, and an adult can turn stars off', async ({ page }) => {
+  await openApp(page);
+  await pick(page, 'i');
+  await pick(page, 'happy');
+  await page.getByTestId('tab-practice').click();
+  await expect(page.getByTestId('practice-own-0')).toContainText('ฉัน ดีใจ');
+  await openPractice(page);
+  await page.getByTestId('practice-rewards').click();
+  await page.getByTestId('practice-done').click();
+  await expect(page.getByRole('img', { name: /ดาว/ })).toHaveCount(0);
 });
 
 test('listen and find: the spoken word is always one of the pictures, and the right one is confirmed', async ({ page }) => {
   const { said } = await trackVoice(page);
   await openApp(page);
-  await page.getByTestId('tab-activities').click();
-  await page.getByTestId('word-listen').click();
+  await page.getByTestId('tab-practice').click();
+  await page.getByTestId('practice-find').click();
   for (let round = 0; round < 5; round++) {
     await expect(page.getByText('แตะรูปที่ได้ยิน')).toBeVisible();
     await page.getByTestId('listen-again').click();
