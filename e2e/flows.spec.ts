@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HEADING, expectAccessible, makePlan, openApp, openPlan, openPractice, openSettings, pick, practise, saveSentence, trackVoice } from './helpers';
+import { HEADING, adultMode, childMode, expectAccessible, makePlan, offer, openApp, openSettings, pick, practise, saveSentence, trackVoice } from './helpers';
 
 test('mouse: four words make a sentence, then restart', async ({ page }) => {
   const errors: string[] = [];
@@ -97,9 +97,10 @@ test('settings gate: one tap does not open; hold or the second button does; Esca
   await expect(page.getByTestId('preferences')).toBeFocused();
   await openSettings(page);
   await page.keyboard.press('Escape');
-  await page.getByTestId('add-word').click();
-  await page.getByRole('button', { name: 'กลับ' }).click();
-  await expect(page.getByTestId('add-word')).toBeFocused();
+  await adultMode(page);
+  await page.getByTestId('add-subject').click();
+  await page.getByRole('button', { name: 'กลับ', exact: true }).click();
+  await expect(page.getByTestId('add-subject')).toBeFocused();
 });
 
 test('settings survive a reload', async ({ page }) => {
@@ -133,7 +134,7 @@ for (const colour of ['เขียวอ่อน', 'ครีมอุ่น',
     await page.getByRole('button', { name: colour }).click();
     await page.getByRole('button', { name: look }).click();
     await expectAccessible(page);
-    await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
+    await page.getByTestId('close-settings').click();
     await pick(page, 'i');
     await page.getByTestId('word-eat').click();
     await expectAccessible(page);
@@ -164,7 +165,7 @@ test('fewer cards: pages cycle through every card and restart at each step', asy
   const all = await cards.count();
   await openSettings(page);
   await page.getByRole('button', { name: '4 ใบ' }).click();
-  await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
+  await page.getByTestId('close-settings').click();
   await expect(cards).toHaveCount(4);
   const seen = new Set<string | null>();
   for (let i = 0; i < all / 4; i++) {
@@ -194,7 +195,7 @@ test('slow speech is used for the next word', async ({ page }) => {
   await expect.poll(rate).toBeCloseTo(1);
   await openSettings(page);
   await page.getByRole('button', { name: 'ช้า' }).click();
-  await page.getByRole('button', { name: 'กลับไปเลือกคำ' }).click();
+  await page.getByTestId('close-settings').click();
   await page.getByTestId('word-i').click();
   await expect.poll(rate).toBeCloseTo(0.75);
 });
@@ -268,11 +269,11 @@ test('the child sees what to do now with its details; the plan changes only on t
   await expect(page.locator('[data-testid^="word-"]')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'ตอนนี้' })).toBeInViewport({ ratio: 1 });
   for (const id of ['plan-restart', 'plan-note', 'timer-5', 'plan-0']) await expect(page.getByTestId(id)).toHaveCount(0);
-  await openPlan(page);
+  await adultMode(page);
   await page.getByTestId('plan-0').click();
   await page.getByTestId('plan-note').fill('แปรงกับแม่');
   await page.getByTestId('plan-minutes-5').click();
-  await page.getByTestId('plan-done').click();
+  await childMode(page);
   await page.reload();
   await page.getByTestId('tab-today').click();
   await expect(page.getByText('แปรงกับแม่')).toBeVisible();
@@ -288,12 +289,60 @@ test('the child sees what to do now with its details; the plan changes only on t
   await expect(page.getByTestId('word-act-doctor')).toBeVisible(); // A story is only read, not done.
 });
 
-test('the adult side of the plan opens from the keyboard', async ({ page }) => {
+test('one switch changes every tab, works from the keyboard, and a reload is back on the child side', async ({ page }) => {
   await openApp(page);
-  await page.getByTestId('tab-today').click();
-  await page.getByTestId('plan-edit').press('Enter');
-  await page.getByTestId('plan-edit-open').press('Enter');
-  await expect(page.getByTestId('plan-done')).toBeVisible();
+  await page.getByTestId('preferences').press('Enter');
+  await page.getByTestId('open-preferences').press('Enter');
+  await page.getByTestId('mode-adult').press('Enter');
+  for (const [tab, title] of [['talk', 'จัดการบัตรคำ'], ['today', 'จัดตารางวันนี้'], ['practice', 'ตั้งแบบฝึก'], ['activities', 'จัดกิจกรรม'], ['calm', 'จัดหน้าพัก']]) {
+    await page.getByTestId(`tab-${tab}`).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  }
+  await page.getByTestId('preferences').click(); // no hold needed on the adult side
+  await page.getByTestId('mode-child').click();
+  await expect(page.getByRole('heading', { name: 'พักก่อนได้' })).toBeVisible();
+  await adultMode(page);
+  await page.reload();
+  await expect(page.getByTestId('word-i')).toBeVisible();
+  await expect(page.getByTestId('to-child')).toHaveCount(0);
+});
+
+test('an adult can take away tabs, guides and calm cards; talking always stays', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('tab-activities').click();
+  await adultMode(page);
+  await page.getByTestId('word-guide-haircut').click();
+  await page.getByTestId('tab-calm').click();
+  await page.getByTestId('word-calm-hug').click();
+  await openSettings(page);
+  for (const name of ['วันนี้', 'พัก']) await page.getByRole('group', { name: 'แท็บที่เด็กเห็น' }).getByRole('button', { name }).click();
+  await page.getByTestId('mode-child').click();
+  await expect(page.getByTestId('word-i')).toBeVisible(); // The open tab was taken away, so the child is on the talk tab.
+  await expect(page.locator('[data-testid^="tab-"]')).toHaveCount(3);
+  await page.getByTestId('tab-activities').click();
+  await expect(page.getByTestId('word-guide-haircut')).toHaveCount(0);
+  await expect(page.getByTestId('word-guide-doctor')).toBeVisible();
+});
+
+test('text size and pictures-only cards apply everywhere, and reset brings the defaults back', async ({ page }) => {
+  await openApp(page);
+  const label = page.getByTestId('word-i').getByText('ฉัน', { exact: true });
+  const size = () => label.evaluate(e => getComputedStyle(e).fontSize);
+  const before = parseFloat(await size());
+  await openSettings(page);
+  await page.getByRole('button', { name: 'ใหญ่มาก' }).click();
+  await page.getByTestId('close-settings').click();
+  expect(parseFloat(await size())).toBeCloseTo(before * 1.4, 1);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'แสดงคำใต้รูป' }).click();
+  await page.getByTestId('close-settings').click();
+  await expect(label).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'ฉัน' })).toBeVisible(); // still named for screen readers
+  await openSettings(page);
+  await page.getByTestId('reset').click();
+  await page.getByTestId('reset-yes').click();
+  await page.getByTestId('close-settings').click();
+  expect(parseFloat(await size())).toBe(before);
 });
 
 test('timer: blocks go out, it keeps running on another tab, and says when time is up', async ({ page }) => {
@@ -301,8 +350,9 @@ test('timer: blocks go out, it keeps running on another tab, and says when time 
   await page.clock.install();
   await openApp(page);
   await page.getByTestId('tab-today').click();
-  await openPlan(page);
+  await adultMode(page);
   await page.getByTestId('timer-5').click();
+  await childMode(page);
   await expect(page.getByTestId('timer-text')).toHaveText('เหลือประมาณ 5 นาที');
   await page.clock.runFor(150_000);
   await expect(page.getByTestId('timer-text')).toHaveText('เหลือประมาณ 3 นาที');
@@ -315,15 +365,10 @@ test('timer: blocks go out, it keeps running on another tab, and says when time 
   await expect(page.getByTestId('timer-text')).toHaveCount(0);
 });
 
-test('choice board: needs two options, speaks the choice, and "none" is always there', async ({ page }) => {
+test('choice board: an adult sets it, each choice is a sentence, and "none" is always there', async ({ page }) => {
   const { said } = await trackVoice(page);
   await openApp(page);
-  await page.getByTestId('tab-activities').click();
-  await page.getByTestId('word-choice').click();
-  await page.getByTestId('word-milk').click();
-  await expect(page.getByTestId('choice-offer')).toBeDisabled();
-  for (const id of ['water', 'juice', 'rice', 'banana']) await page.getByTestId(`word-${id}`).click();
-  await page.getByTestId('choice-offer').click();
+  await offer(page, ['milk', 'water', 'juice', 'rice', 'banana']);
   await expect(page.locator('[data-testid^="word-"]')).toHaveCount(5); // four at most, plus none
   await page.getByTestId('word-choice-none').click();
   await expect.poll(said).toBe('ไม่เอาเลย');
@@ -350,11 +395,12 @@ test('a feeling is said as a sentence, with something that may help', async ({ p
 test('practice: help fades, another card is named and not punished, and five stars become a sticker that stays', async ({ page }) => {
   test.slow();
   await openApp(page);
-  await openPractice(page);
+  await page.getByTestId('tab-practice').click();
+  await adultMode(page);
   for (const id of ['i', 'go', 'school']) await page.getByTestId(`word-${id}`).click();
   await page.getByTestId('practice-add').click();
   await page.getByTestId('word-act-play').click(); // the real activity for a full board
-  await page.getByTestId('practice-done').click();
+  await childMode(page);
   await expect(page.locator('[data-testid^="practice-set-"]')).toHaveCount(1);
   await page.getByTestId('practice-start').click();
   await expect(page.locator('[data-testid^="word-"]')).toHaveCount(3);
@@ -380,9 +426,9 @@ test('practice offers sentences the child has made, and an adult can turn stars 
   await pick(page, 'happy');
   await page.getByTestId('tab-practice').click();
   await expect(page.getByTestId('practice-own-0')).toContainText('ฉัน ดีใจ');
-  await openPractice(page);
+  await adultMode(page);
   await page.getByTestId('practice-rewards').click();
-  await page.getByTestId('practice-done').click();
+  await childMode(page);
   await expect(page.getByRole('img', { name: /ดาว/ })).toHaveCount(0);
 });
 
@@ -440,11 +486,9 @@ test('calm corner: breathing changes only when started, and stops', async ({ pag
 test('hidden cards leave the board and come back', async ({ page }) => {
   await openApp(page);
   const toggle = async () => {
-    await openSettings(page);
-    await page.getByTestId('open-cards').click();
-    await page.getByRole('dialog').getByTestId('word-cat').click();
-    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await adultMode(page);
+    await page.getByTestId('word-cat').click();
+    await childMode(page);
   };
   await toggle();
   await expect(page.getByTestId('word-cat')).toHaveCount(0);

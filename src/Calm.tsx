@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { CALM } from './activityCore';
 import type { Word } from './domain';
 import { useTheme } from './theme';
-import { Action, Body, Cards, ScreenHeading, WordCard } from './ui';
+import { Text } from './text';
+import { Action, Body, Cards, ScreenHeading, ShowHide, WordCard } from './ui';
 
 const BREATH = 4; // seconds in, and seconds out
 /** Four circles fill one by one, then empty one by one. Nothing grows or moves, and it makes no sound. */
@@ -25,11 +26,16 @@ function Breathing() {
     <Action testID="breathe" title={on ? 'หยุด' : 'เริ่ม'} secondary onPress={() => setSecond(on ? undefined : 0)} />
   </View>;
 }
-export default function Calm({ speak, cardWidth }: { speak: (words: Word[]) => void; cardWidth: number }) {
+export default function Calm({ adult, hidden, onHidden, speak, cardWidth }: { adult: boolean; hidden: string[]; onHidden: (next: string[]) => void; speak: (words: Word[]) => void; cardWidth: number }) {
+  if (adult) return <View style={s.section}>
+    <ScreenHeading>จัดหน้าพัก</ScreenHeading>
+    <Body>เลือกสิ่งที่ทำให้เด็กได้จริงเมื่อขอ</Body>
+    <ShowHide cards={CALM} hidden={hidden} onHidden={onHidden} width={cardWidth} />
+  </View>;
   return <View style={s.section}>
     <ScreenHeading>พักก่อนได้</ScreenHeading>
     <Body>ไม่ต้องพูดก็ได้ อยู่หน้านี้นานเท่าที่ต้องการ</Body>
-    <Cards>{CALM.map(word => <WordCard key={word.id} word={word} note="♫ แตะเพื่อพูด" width={cardWidth} onPress={() => speak([word])} />)}</Cards>
+    <Cards>{CALM.filter(word => !hidden.includes(word.id)).map(word => <WordCard key={word.id} word={word} note="♫ แตะเพื่อพูด" width={cardWidth} onPress={() => speak([word])} />)}</Cards>
     <Breathing />
   </View>;
 }

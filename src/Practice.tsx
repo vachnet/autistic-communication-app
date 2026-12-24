@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Listen } from './Activities';
 import { ACTIVITIES } from './activityCore';
 import { STAGES, STAGE_LABELS, canFinish, getOptions, selectWord, type Selection, type Word } from './domain';
 import { LEVELS, STARTERS, STAR_GOAL, chooseSticker, finishPractice, levelOf, practiceCards, sentenceKey, stickerChoices, type Practice as PracticeData } from './practiceCore';
 import { sentenceWords } from './session';
 import { useTheme } from './theme';
-import { Action, AdultDoor, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, SmallButton, WordCard, wordName } from './ui';
+import { Text } from './text';
+import { Action, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, SmallButton, WordCard, wordName } from './ui';
 
 const STAR = require('../assets/icons/star.png');
 const STAR_OUTLINE = require('../assets/icons/star-outline.png');
@@ -72,7 +73,7 @@ function Builder({ words, cardWidth, onAdd }: { cardWidth: number; words: Word[]
   </View>;
 }
 
-function AdultSide({ practice, words, own, cardWidth, onChange, onClose }: { cardWidth: number; practice: PracticeData; words: Word[]; own: Word[][]; onChange: (next: PracticeData) => void; onClose: () => void }) {
+function AdultSide({ practice, words, own, cardWidth, onChange }: { cardWidth: number; practice: PracticeData; words: Word[]; own: Word[][]; onChange: (next: PracticeData) => void }) {
   const colors = useTheme();
   const has = (ids: string[]) => practice.sentences.some(sentence => sentenceKey(sentence) === sentenceKey(ids));
   const add = (ids: string[]) => { if (!has(ids)) onChange({ ...practice, sentences: [...practice.sentences, ids] }); };
@@ -83,11 +84,10 @@ function AdultSide({ practice, words, own, cardWidth, onChange, onClose }: { car
   const set = practice.sentences.flatMap(ids => { const found = resolve(ids, words); return found ? [found] : []; });
   const suggestions = own.filter(sentence => !has(sentence.map(w => w.id)));
   return <View style={s.section}>
-    <ScreenHeading>ตั้งแบบฝึก (ผู้ใหญ่)</ScreenHeading>
+    <ScreenHeading>ตั้งแบบฝึก</ScreenHeading>
     <Body>เลือกประโยคที่เด็กได้ใช้จริงทุกวัน เริ่มจาก 2–3 ประโยคก็พอ และให้เด็กหยุดได้เสมอ</Body>
     {set.map(sentence => row(sentence, <SmallButton label={`เอา ${text(sentence)} ออก`} title="✕"
       onPress={() => onChange({ ...practice, sentences: practice.sentences.filter(ids => sentenceKey(ids) !== sentenceKey(sentence.map(w => w.id))) })} />))}
-    <Action testID="practice-done" title="✓ กลับไปหน้าของเด็ก" onPress={onClose} />
     {suggestions.length > 0 && title('ประโยคที่เด็กเคยพูด')}
     {suggestions.map(sentence => row(sentence, <SmallButton label={`เพิ่ม ${text(sentence)}`} title="＋" onPress={() => add(sentence.map(w => w.id))} />))}
     {title('แต่งประโยคใหม่')}
@@ -106,11 +106,11 @@ function AdultSide({ practice, words, own, cardWidth, onChange, onClose }: { car
 /** A sentence is left out when one of its cards is gone. */
 const resolve = (ids: string[], words: Word[]) => { const found = ids.flatMap(id => words.find(w => w.id === id) ?? []); return found.length === ids.length ? found : undefined; };
 
-export default function Practice({ practice, phrases, words, cardWidth, speak, stop, onChange, toTop }: {
-  practice: PracticeData; phrases: string[][]; words: Word[]; cardWidth: number; speak: (words: Word[]) => void; stop: () => void; onChange: (next: PracticeData) => void; toTop: () => void;
+export default function Practice({ adult, practice, phrases, words, cardWidth, speak, stop, onChange, toTop }: {
+  adult: boolean; practice: PracticeData; phrases: string[][]; words: Word[]; cardWidth: number; speak: (words: Word[]) => void; stop: () => void; onChange: (next: PracticeData) => void; toTop: () => void;
 }) {
   const colors = useTheme();
-  const [screen, setScreen] = useState<'home' | 'adult' | 'listen' | 'round' | 'finished'>('home');
+  const [screen, setScreen] = useState<'home' | 'listen' | 'round' | 'finished'>('home');
   const [current, setCurrent] = useState<Word[]>([]);
   const [round, setRound] = useState(0);
   useEffect(toTop, [screen, round]);
@@ -131,7 +131,7 @@ export default function Practice({ practice, phrases, words, cardWidth, speak, s
   const prize = ACTIVITIES.find(w => w.id === practice.prize);
   const back = <Action testID="practice-back" title="กลับไปหน้าฝึก" secondary onPress={home} />;
 
-  if (screen === 'adult') return <AdultSide cardWidth={cardWidth} practice={practice} words={words} own={own} onChange={onChange} onClose={home} />;
+  if (adult) return <AdultSide cardWidth={cardWidth} practice={practice} words={words} own={own} onChange={onChange} />;
   if (screen === 'listen') return <View style={s.section}>{back}<Listen words={words.filter(w => !w.tags?.includes('body'))} speak={speak} cardWidth={cardWidth} /></View>;
   if (screen === 'round') return <View style={s.section}>{back}
     <Round key={round} cardWidth={cardWidth} sentence={current} words={words} level={level(current)} speak={speak} onFinish={() => { onChange(finishPractice(practice, current.map(w => w.id))); speak(current); setScreen('finished'); }} />
@@ -162,7 +162,6 @@ export default function Practice({ practice, phrases, words, cardWidth, speak, s
       <Text accessibilityRole="header" aria-level={3} style={[s.title, { color: colors.ink }]}>สติกเกอร์ของฉัน</Text>
       <View accessible accessibilityRole="image" accessibilityLabel={`สติกเกอร์ ${practice.stickers.length} อัน`} style={s.row}>{practice.stickers.map((sticker, i) => <Picture key={i} word={{ emoji: sticker }} size={48} />)}</View>
     </>}
-    <AdultDoor testID="practice-edit" title="ตั้งแบบฝึก" onOpen={() => { stop(); setScreen('adult'); }} />
   </View>;
 }
 const s = StyleSheet.create({

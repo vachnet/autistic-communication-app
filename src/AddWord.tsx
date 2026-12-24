@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -9,6 +9,7 @@ import { speakWords, stopSpeaking } from './playback';
 import { EMOJI_IMAGES } from './emojiImages';
 import { Action, Notice } from './ui';
 import { useTheme } from './theme';
+import { Text } from './text';
 import type { Palette } from './design';
 
 export default function AddWord({ stage, onSave, onClose }: {

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ACTIVITIES, CALM, FEELINGS, GUIDES, NONE, listenRound, needsHelp, type Guide } from './activityCore';
 import { SEED_WORDS, type Word } from './domain';
 import { useTheme } from './theme';
-import { Action, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, WordCard, wordName } from './ui';
+import { Text } from './text';
+import { Action, Body, Cards, FadeIn, Notice, Picture, ScreenHeading, ShowHide, WordCard, wordName } from './ui';
 
 interface Common { speak: (words: Word[]) => void; cardWidth: number }
 
@@ -17,34 +18,40 @@ function Said({ words, speak }: { words: Word[]; speak: (words: Word[]) => void 
     <Text style={[s.saidText, { color: colors.ink }]}>{words.map(wordName).join(' ')} ♫</Text>
   </Pressable>;
 }
-/** The adult picks two to four real options once; the child then finds them ready, and each choice is said as a sentence. */
-function Choice({ words, saved, onSave, speak, cardWidth }: Common & { words: Word[]; saved: string[]; onSave: (ids: string[]) => void }) {
-  const picked = saved.flatMap(id => words.find(w => w.id === id) ?? []);
-  const [offered, setOffered] = useState(picked.length >= 2);
+/** Each choice is said as a sentence, and "none" is always there. */
+function Choice({ options, speak, cardWidth }: Common & { options: Word[] }) {
   const [chosen, setChosen] = useState<Word>();
   const say = (word: Word) => word === NONE ? [NONE] : [...WANT, word];
-  if (offered) return <View style={s.section}>
-    <ScreenHeading>อยากได้อะไร</ScreenHeading>
-    {chosen ? <Said words={say(chosen)} speak={speak} /> : <Body>แตะเพื่อเลือก เปลี่ยนใจได้เสมอ</Body>}
-    <Cards>{[...picked, NONE].map(word => <WordCard key={word.id} word={word} armed={chosen === word} note={chosen === word ? '✓ เลือกอันนี้' : ''} width={cardWidth}
-      onPress={() => { setChosen(word); speak(say(word)); }} />)}</Cards>
-    <Action testID="choice-change" title="เปลี่ยนตัวเลือก (ผู้ใหญ่)" secondary onPress={() => { setOffered(false); setChosen(undefined); }} />
-  </View>;
   return <View style={s.section}>
-    <ScreenHeading>เตรียมตัวเลือก</ScreenHeading>
-    <Body>ผู้ใหญ่แตะ 2–4 อย่างที่ให้ได้จริงตอนนี้ แล้วส่งให้เด็กเลือก</Body>
-    <Action testID="choice-offer" title={`ให้เลือก (${picked.length} อย่าง)`} disabled={picked.length < 2} onPress={() => setOffered(true)} />
+    <ScreenHeading>อยากได้อะไร</ScreenHeading>
+    {options.length < 2 ? <Notice>ยังไม่มีตัวเลือก ผู้ใหญ่ตั้งให้ได้ในโหมดผู้ใหญ่</Notice> : <>
+      {chosen ? <Said words={say(chosen)} speak={speak} /> : <Body>แตะเพื่อเลือก เปลี่ยนใจได้เสมอ</Body>}
+      <Cards>{[...options, NONE].map(word => <WordCard key={word.id} word={word} armed={chosen === word} note={chosen === word ? '✓ เลือกอันนี้' : ''} width={cardWidth}
+        onPress={() => { setChosen(word); speak(say(word)); }} />)}</Cards>
+    </>}
+  </View>;
+}
+/** The adult's side: two to four real options for the choice board, and which guides and stories the child sees. */
+function Setup({ words, picked, onChoices, hidden, onHidden, cardWidth }: { words: Word[]; picked: Word[]; onChoices: (ids: string[]) => void; hidden: string[]; onHidden: (next: string[]) => void; cardWidth: number }) {
+  const colors = useTheme();
+  const title = (text: string) => <Text accessibilityRole="header" aria-level={3} style={[s.title, { color: colors.ink }]}>{text}</Text>;
+  const ids = picked.map(p => p.id);
+  return <View style={s.section}>
+    <ScreenHeading>จัดกิจกรรม</ScreenHeading>
+    {title('ขั้นตอนและเรื่องเล่าที่เด็กเห็น')}
+    <ShowHide cards={GUIDES.map(g => g.card)} hidden={hidden} onHidden={onHidden} width={cardWidth} />
+    {title(`ตัวเลือกใน “อยากได้อะไร” (${picked.length} จาก 4)`)}
+    <Body>แตะ 2–4 อย่างที่ให้ได้จริงตอนนี้</Body>
     <Cards>{words.map((word, i) => {
       const on = picked.includes(word);
-      const ids = picked.map(p => p.id);
       return <WordCard key={word.id} word={word} armed={on} note={on ? '✓ เลือกไว้' : ''} width={cardWidth} position={i + 1}
-        onPress={() => onSave(on ? ids.filter(id => id !== word.id) : ids.length < 4 ? [...ids, word.id] : ids)} />;
+        onPress={() => onChoices(on ? ids.filter(id => id !== word.id) : ids.length < 4 ? [...ids, word.id] : ids)} />;
     })}</Cards>
   </View>;
 }
 
 /** Name a feeling, then ask for something that may help. Every feeling is accepted, and asking for help is optional. */
-function Feelings({ speak, cardWidth }: Common) {
+function Feelings({ hidden, speak, cardWidth }: Common & { hidden: string[] }) {
   const [feeling, setFeeling] = useState<Word>();
   const [help, setHelp] = useState<Word>();
   const say = (word: Word, extra?: Word) => [WANT[0], word, ...extra ? [extra] : []];
@@ -56,7 +63,7 @@ function Feelings({ speak, cardWidth }: Common) {
   return <View style={s.section}>
     <ScreenHeading>{needsHelp(feeling) ? 'อะไรช่วยได้' : 'บอกให้คนอื่นรู้ได้เลย'}</ScreenHeading>
     <Said words={say(feeling, help)} speak={speak} />
-    {needsHelp(feeling) && <Cards>{CALM.map(word => <WordCard key={word.id} word={word} armed={help === word} note={help === word ? '✓ เลือกอันนี้' : ''} width={cardWidth}
+    {needsHelp(feeling) && <Cards>{CALM.filter(word => !hidden.includes(word.id)).map(word => <WordCard key={word.id} word={word} armed={help === word} note={help === word ? '✓ เลือกอันนี้' : ''} width={cardWidth}
       onPress={() => { setHelp(word); speak(say(feeling, word)); }} />)}</Cards>}
     <Action testID="feeling-change" title="เลือกความรู้สึกใหม่" secondary onPress={() => { setFeeling(undefined); setHelp(undefined); }} />
   </View>;
@@ -103,29 +110,32 @@ export function Steps({ guide, speak, autoSpeak, onDone }: Pick<Common, 'speak'>
 }
 
 type Open = 'choice' | 'feelings' | Guide;
-export default function Activities({ words, choices, onChoices, speak, stop, autoSpeak, cardWidth, toTop }: Common & {
-  words: Word[]; choices: string[]; onChoices: (ids: string[]) => void; stop: () => void; autoSpeak: boolean; toTop: () => void;
+export default function Activities({ adult, hidden, onHidden, words, choices, onChoices, speak, stop, autoSpeak, cardWidth, toTop }: Common & {
+  adult: boolean; hidden: string[]; onHidden: (next: string[]) => void; words: Word[]; choices: string[]; onChoices: (ids: string[]) => void; stop: () => void; autoSpeak: boolean; toTop: () => void;
 }) {
   const colors = useTheme();
   const [open, setOpen] = useState<Open>();
   useEffect(toTop, [open]);
   const close = () => { stop(); setOpen(undefined); };
+  const choosable = [...words.filter(w => w.stage === 'object' && !w.tags?.includes('body')), ...ACTIVITIES];
+  const picked = choices.flatMap(id => choosable.find(w => w.id === id) ?? []);
+  if (adult) return <Setup words={choosable} picked={picked} onChoices={onChoices} hidden={hidden} onHidden={onHidden} cardWidth={cardWidth} />;
   if (open) return <View style={s.section}>
     <Action testID="activities-back" title="กลับไปกิจกรรมทั้งหมด" secondary onPress={close} />
-    {open === 'choice' ? <Choice words={[...words.filter(w => w.stage === 'object' && !w.tags?.includes('body')), ...ACTIVITIES]} saved={choices} onSave={onChoices} speak={speak} cardWidth={cardWidth} />
-      : open === 'feelings' ? <Feelings speak={speak} cardWidth={cardWidth} />
+    {open === 'choice' ? <Choice options={picked} speak={speak} cardWidth={cardWidth} />
+      : open === 'feelings' ? <Feelings hidden={hidden} speak={speak} cardWidth={cardWidth} />
       : <Steps guide={open} speak={speak} autoSpeak={autoSpeak} onDone={close} />}
   </View>;
   const card = (id: string, emoji: string, label: string, next: Open) =>
     <WordCard key={id} word={{ id, emoji, label, stage: 'object' }} note="" width={cardWidth} onPress={() => { stop(); setOpen(next); }} />;
-  const section = (title: string, cards: React.ReactNode) => <View style={s.section}>
+  const section = (title: string, cards: React.ReactNode[]) => cards.length > 0 && <View style={s.section}>
     <Text accessibilityRole="header" aria-level={3} style={[s.title, { color: colors.ink }]}>{title}</Text>
     <Cards>{cards}</Cards>
   </View>;
-  const guides = (story: boolean) => GUIDES.filter(g => g.story === story).map(g => card(g.card.id, g.card.emoji, g.card.label, g));
+  const guides = (story: boolean) => GUIDES.filter(g => g.story === story && !hidden.includes(g.card.id)).map(g => card(g.card.id, g.card.emoji, g.card.label, g));
   return <View style={s.section}>
     <ScreenHeading>กิจกรรม</ScreenHeading>
-    {section('บอกคนอื่น', <>{card('feelings', '😊', 'รู้สึกอย่างไร', 'feelings')}{card('choice', '🤲', 'อยากได้อะไร', 'choice')}</>)}
+    {section('บอกคนอื่น', [card('feelings', '😊', 'รู้สึกอย่างไร', 'feelings'), card('choice', '🤲', 'อยากได้อะไร', 'choice')])}
     {section('ทำเองทีละขั้น', guides(false))}
     {section('รู้ก่อนเจอของจริง', guides(true))}
   </View>;

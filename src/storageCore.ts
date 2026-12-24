@@ -1,15 +1,15 @@
 import { STAGES, type Word, type Usage } from './domain.ts';
 import { emptyPractice, type Practice } from './practiceCore.ts';
-import { CARD_SIZES, PALETTES, type CardSize, type PaletteId } from './design.ts';
+import { CARD_SIZES, PALETTES, TEXT_SIZES, type CardSize, type PaletteId, type TextSize } from './design.ts';
 
 export type Look = 'calm' | 'soft';
-export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number; speechRate: number; cardsPerPage: number; cardSize: CardSize; motion: boolean }
+export interface Preferences { palette: PaletteId; autoSpeak: boolean; look: Look; sortByUse: boolean; volume: number; speechRate: number; cardsPerPage: number; cardSize: CardSize; textSize: TextSize; showLabels: boolean; motion: boolean }
 /** `minutes` and `note` are details an adult may add for the child. */
 export interface PlanItem { id: string; done: boolean; minutes?: number; note?: string }
 export const NOTE_LENGTH = 120;
 export interface SavedData {
   words: Word[]; usage: Usage; preferences: Preferences;
-  /** Cards an adult took off the boards. */
+  /** Ids of cards, guides and tabs (`tab-<name>`) an adult took away from the child's screens. */
   hidden: string[];
   plan: PlanItem[];
   /** Saved sentences, as word ids in order. */
@@ -20,7 +20,7 @@ export interface SavedData {
 }
 export const SPEECH_RATES = { normal: 0.8, slow: 0.6 };
 export const CARDS_PER_PAGE = [0, 6, 4]; // 0 shows all
-export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: SPEECH_RATES.normal, cardsPerPage: 0, cardSize: 'medium', motion: true });
+export const defaultPreferences = (): Preferences => ({ palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: SPEECH_RATES.normal, cardsPerPage: 0, cardSize: 'medium', textSize: 'normal', showLabels: true, motion: true });
 export const emptyData = (): SavedData => ({ words: [], usage: {}, preferences: defaultPreferences(), hidden: [], plan: [], phrases: [], practice: emptyPractice(), choices: [] });
 export const STORAGE_KEY = 'communicate-together:v1';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -89,6 +89,14 @@ export function decodeData(raw: string | null, resolveMedia: (name: string) => s
     if (data.preferences.cardSize !== undefined) {
       if (typeof data.preferences.cardSize !== 'string' || !Object.hasOwn(CARD_SIZES, data.preferences.cardSize)) throw new Error('Invalid preferences');
       preferences.cardSize = data.preferences.cardSize as CardSize;
+    }
+    if (data.preferences.textSize !== undefined) {
+      if (typeof data.preferences.textSize !== 'string' || !Object.hasOwn(TEXT_SIZES, data.preferences.textSize)) throw new Error('Invalid preferences');
+      preferences.textSize = data.preferences.textSize as TextSize;
+    }
+    if (data.preferences.showLabels !== undefined) {
+      if (typeof data.preferences.showLabels !== 'boolean') throw new Error('Invalid preferences');
+      preferences.showLabels = data.preferences.showLabels;
     }
     if (data.preferences.motion !== undefined) {
       if (typeof data.preferences.motion !== 'boolean') throw new Error('Invalid preferences');
