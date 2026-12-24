@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createStorage, emptyData, withoutWord, decodeData, encodeData, defaultPreferences, type SavedData } from './storageCore.ts';
 
 const resolve = (name: string) => `file:///current/Documents/${name}`;
-const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, motion: false }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }, { id: 'custom-1', done: false }], phrases: [['i', 'sleep'], ['custom-1', 'sleep']] });
+const fixture = (): SavedData => ({ words: [{ id: 'custom-1', stage: 'subject', label: '', emoji: '📷', imageUri: 'file:///old/Documents/custom-1.jpg', audioUri: 'file:///old/Documents/custom-1.m4a' }], usage: { 'custom-1': 2 }, preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, cardSize: 'large', motion: false }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }, { id: 'custom-1', done: false }], phrases: [['i', 'sleep'], ['custom-1', 'sleep']] });
 test('empty storage provides safe initial values', () => {
   assert.deepEqual(decodeData(null, resolve), emptyData());
 });
@@ -13,7 +13,7 @@ test('custom cards, frequencies and preferences round-trip with relative filenam
   const decoded = decodeData(raw, resolve);
   assert.equal(decoded.words[0].imageUri, resolve('custom-1.jpg'));
   assert.equal(decoded.words[0].audioUri, resolve('custom-1.m4a'));
-  assert.deepEqual(decoded.preferences, { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, motion: false });
+  assert.deepEqual(decoded.preferences, { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.4, speechRate: 0.6, cardsPerPage: 4, cardSize: 'large', motion: false });
   assert.equal(decoded.usage['custom-1'], 2);
   assert.deepEqual([decoded.hidden, decoded.plan, decoded.phrases], [fixture().hidden, fixture().plan, fixture().phrases]);
 });
@@ -42,13 +42,13 @@ test('negative, fractional, nonfinite or malicious usage data cannot load', () =
 test('unknown palette or invalid sound preferences cannot load', () => {
   for (const preferences of [{ palette: 'missing', autoSpeak: true }, { palette: 'sage', autoSpeak: 1 }, null,
     { palette: 'sage', autoSpeak: true, speechRate: 9 }, { palette: 'sage', autoSpeak: true, cardsPerPage: 1 },
-    { palette: 'sage', autoSpeak: true, motion: 1 }]) {
+    { palette: 'sage', autoSpeak: true, cardSize: 'toString' }, { palette: 'sage', autoSpeak: true, motion: 1 }]) {
     assert.throws(() => decodeData(JSON.stringify({ ...fixture(), preferences }), resolve));
   }
 });
 test('older saved preferences without look or sorting load with calm, fixed defaults', () => {
   const decoded = decodeData(JSON.stringify({ ...fixture(), preferences: { palette: 'sage', autoSpeak: true } }), resolve);
-  assert.deepEqual(decoded.preferences, { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true });
+  assert.deepEqual(decoded.preferences, { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true });
   assert.throws(() => decodeData(JSON.stringify({ ...fixture(), preferences: { palette: 'sage', autoSpeak: true, look: 'glass' } }), resolve));
   assert.throws(() => decodeData(JSON.stringify({ ...fixture(), preferences: { palette: 'sage', autoSpeak: true, volume: 5 } }), resolve));
 });

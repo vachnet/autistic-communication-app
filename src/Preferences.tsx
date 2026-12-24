@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { PALETTES, type PaletteId } from './design';
+import { CARD_SIZES, PALETTES, type CardSize, type PaletteId } from './design';
 import { CARDS_PER_PAGE, SPEECH_RATES, type Look, type Preferences as PreferenceValues } from './storageCore';
 import { backupCards, restoreCards } from './backup';
 import type { Usage, Word } from './domain';
@@ -91,6 +91,9 @@ export default function Preferences({ value, words, usage, hidden, onHidden, onD
         <Choices title="ความเร็วเสียงพูด" value={value.speechRate} disabled={disabled} onPick={speechRate => onChange({ ...value, speechRate })}
           options={[['ปกติ', SPEECH_RATES.normal], ['ช้า', SPEECH_RATES.slow]]} />
         <Text style={[s.body, { color: colors.muted }]}>บัตรคำที่บันทึกเสียงเองเล่นด้วยความเร็วเดิม</Text>
+        <Choices title="ขนาดบัตรคำ" value={value.cardSize} disabled={disabled} onPick={cardSize => onChange({ ...value, cardSize })}
+          options={(Object.keys(CARD_SIZES) as CardSize[]).map(id => [CARD_SIZES[id].name, id] as const)} />
+        <Text style={[s.body, { color: colors.muted }]}>บนโทรศัพท์ ขนาดปกติแสดง 2 ใบต่อแถว เมื่อเปลี่ยนขนาด ตำแหน่งบัตรจะเปลี่ยนด้วย</Text>
         <Choices title="จำนวนบัตรคำต่อหน้า" value={value.cardsPerPage} disabled={disabled} onPick={cardsPerPage => onChange({ ...value, cardsPerPage })}
           options={CARDS_PER_PAGE.map(n => [n ? `${n} ใบ` : 'ทั้งหมด', n] as const)} />
         <Choices<Look> title="หน้าตาของแอป" value={value.look} disabled={disabled} onPick={look => onChange({ ...value, look })}

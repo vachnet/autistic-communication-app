@@ -23,7 +23,7 @@ A React Native + Expo app for Thai picture-based communication, based on the art
 9. Keep personal media, usage, and preferences on the device across restarts.
 10. Choose one of three muted palettes and optionally disable automatic sentence playback.
 11. Say a feeling (happy, sad, scared, angry, tired, dislikes loud noise) as a complete two-word sentence.
-12. Show 4, 6 or all cards per page, and slow the Thai speech down, from the settings screen.
+12. Choose small, medium or large cards (three, two or one per row on a phone), show 4, 6 or all cards per page, and slow the Thai speech down, from the settings screen.
 13. Back up family cards to one file in a folder you choose, and restore them on another phone. Restoring never replaces existing cards.
 14. Read a short parent guide in the settings screen.
 15. Fill four fixed places as the sentence grows, so the cards below never move. The finished sentence shows large cards and marks each word while it is spoken.
@@ -154,9 +154,9 @@ For an existing repository, inspect and integrate its history first. Do not forc
 
 `npm run test:e2e` builds the web version and drives it in the installed Google Chrome with Playwright. It checks full sentences by mouse and by keyboard only, focus order, settings, fixed card positions, and every screen at 320, 390 and 1024 px (and every colour theme and look) against the axe WCAG 2.2 A/AA rules. The same tests run on GitHub for every pull request, and `main` is then published as the demo. Automated rules find only part of accessibility problems: screen-reader checks and trials with autistic users are still needed.
 
-`npm test` runs 62 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 23 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
+`npm test` runs 63 dependency-free tests for vocabulary, session behavior, activities, playback sequencing/cancellation, storage, card backup, responsive sizing, and palette contrast. `npm run test:components` runs 23 React Native component scenarios, including eight viewport configurations, after Jest dependencies are installed. `npm run check` requires full type checking and both test suites before native builds.
 
-The latest source check (24 December 2026) passed type checking, 62 unit tests and 23 component scenarios. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
+The latest source check (24 December 2026) passed type checking, 63 unit tests and 23 component scenarios. Read [UI verification scope](docs/UI_QA.md) and [verification record](docs/VERIFICATION.md).
 
 Use the [family trial and phone checklist](docs/TRIAL_GUIDE.md) for trials and real devices. Device checks before everyday use:
 

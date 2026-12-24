@@ -23,7 +23,7 @@ jest.mock('expo-audio', () => ({
 }));
 configure({ asyncUtilTimeout: 5000 }); // The first render can take over a second on a busy machine.
 beforeEach(() => {
-  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true }, hidden: [], plan: [], phrases: [] });
+  jest.mocked(loadData).mockResolvedValue({ words: [], usage: {}, preferences: { palette: 'sage', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true }, hidden: [], plan: [], phrases: [] });
 });
 afterEach(() => { jest.restoreAllMocks(); });
 async function tapTwice(label: string) {
@@ -74,16 +74,16 @@ test('palette and automatic speech preferences can be changed and saved', async 
   await render(<App />); await screen.findByRole('button', { name: 'ฉัน' });
   await fireEvent(screen.getByTestId('preferences'), 'longPress');
   await fireEvent.press(screen.getByRole('button', { name: 'ครีมอุ่น' }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: true, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
   await fireEvent.press(screen.getAllByRole('switch')[0]);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
   await fireEvent.press(screen.getByRole('button', { name: 'เบา' }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.4, speechRate: 0.8, cardsPerPage: 0, motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'calm', sortByUse: false, volume: 0.4, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
   await fireEvent.press(screen.getByRole('button', { name: /กลาง/ }));
   await fireEvent.press(screen.getByRole('button', { name: /นุ่มนวล/ }));
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: false, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
   await fireEvent.press(screen.getAllByRole('switch')[1]);
-  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, motion: true } }));
+  expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { palette: 'sand', autoSpeak: false, look: 'soft', sortByUse: true, volume: 0.7, speechRate: 0.8, cardsPerPage: 0, cardSize: 'medium', motion: true } }));
   await fireEvent.press(screen.getAllByRole('switch')[2]);
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: expect.objectContaining({ motion: false }) }));
 });
