@@ -22,7 +22,8 @@ def main():
     if not shutil.which("pod"):
         sys.exit("CocoaPods is required. Install it before building.")
     run(["npm", "run", "check"])
-    run(["npx", "expo", "install", "--check"])
+    # Informational, as in the Android workflow: a newer patch release must not stop the build.
+    subprocess.run(["npx", "expo", "install", "--check"], cwd=ROOT)
     run(["npx", "expo", "prebuild", "--platform", "ios", "--no-install"])
     run(["pod", "install"], cwd=ROOT / "ios")
     workspaces = list((ROOT / "ios").glob("*.xcworkspace"))
