@@ -9,9 +9,9 @@ export const MIN_TOUCH_SIZE = 48;
 
 /** Medium gives a phone two cards per row, small about three, large one. `min` and `max` set the columns; the rest is drawn inside the card. */
 export const CARD_SIZES = {
-  small: { name: 'เล็ก', min: 96, max: 6, card: { picture: 60, label: 18, height: 144, inset: 8 } },
-  medium: { name: 'ปกติ', min: 146, max: 4, card: { picture: 96, label: 23, height: 196, inset: 12 } },
-  large: { name: 'ใหญ่', min: 240, max: 3, card: { picture: 168, label: 32, height: 284, inset: 12 } },
+  small: { name: 'เล็ก', min: 96, max: 6, card: { picture: 60, label: 18, hint: 12, height: 144, inset: 8 } },
+  medium: { name: 'ปกติ', min: 146, max: 4, card: { picture: 96, label: 23, hint: 15, height: 196, inset: 12 } },
+  large: { name: 'ใหญ่', min: 240, max: 3, card: { picture: 168, label: 32, hint: 15, height: 284, inset: 12 } },
 } as const;
 export type CardSize = keyof typeof CARD_SIZES;
 
@@ -41,7 +41,7 @@ export function contrastRatio(a: string, b: string) {
 
 export type Look = 'calm' | 'soft';
 export type Shape = { button: number; card: number; compact: number; chip: number; panel: number; border: number; shadow: object };
-export type CardShape = { picture: number; label: number; height: number; inset: number };
+export type CardShape = { picture: number; label: number; hint: number; height: number; inset: number };
 const SOFT_SHADOW = { shadowColor: '#0B1F1A', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 };
 /**
  * "calm": flat, solid, no shadows (default; least visual noise).
