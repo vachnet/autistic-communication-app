@@ -4,13 +4,13 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import { STAGES, STAGE_LABELS as labels, SEED_WORDS, canFinish, getOptions, pageOf, type Stage, type Word } from './src/domain';
 import { initialSession, tapWord, editWord, finishSentence, sentenceWords, type Session } from './src/session';
-import { PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
+import { CARD_SIZES, PALETTES, layoutFor, shapeFor, type Palette, type Shape } from './src/design';
 import { emptyData, withoutWord, type SavedData } from './src/storageCore';
 import { deleteMedia, loadData, saveData } from './src/storage';
 import { setPlaybackVolume, setSpeechRate, speakWords, stopSpeaking } from './src/playback';
 import { TIME_UP } from './src/activityCore';
 import { Action, FadeIn, Notice, Picture, WordCard, focusHeading, focusable, wordName } from './src/ui';
-import { MotionContext, ShapeContext, ThemeContext } from './src/theme';
+import { CardContext, MotionContext, ShapeContext, ThemeContext } from './src/theme';
 import AddWord from './src/AddWord';
 import Preferences from './src/Preferences';
 import Today, { type RunningTimer } from './src/Today';
@@ -44,7 +44,11 @@ function CommunicationApp() {
   const [settingsAsked, setSettingsAsked] = useState(false);
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const layout = layoutFor(width, fontScale, insets.left, insets.right);
+  // The window width includes a browser scrollbar, which would push the last card of each row down. The scrolled content's width does not.
+  const [measured, setMeasured] = useState<{ window: number; content: number }>();
+  const measure = (content: number) => setMeasured(old => old?.window === width && old.content === content ? old : { window: width, content });
+  const layout = measured?.window === width ? layoutFor(measured.content, fontScale, 0, 0, preferences.cardSize)
+    : layoutFor(width, fontScale, insets.left, insets.right, preferences.cardSize);
   // Two finished words side by side even on a narrow phone, so the sentence is seen whole; large text still gets full width.
   const summaryWidth = layout.columns > 1 || fontScale > 1.2 ? layout.cardWidth : (layout.contentWidth - 12) / 2;
   const colors = PALETTES[preferences.palette];
@@ -203,19 +207,19 @@ function CommunicationApp() {
     </View>}
   </>;
 
-  return <ThemeContext.Provider value={colors}><ShapeContext.Provider value={shape}><MotionContext.Provider value={preferences.motion && !reduceMotion}>
+  return <ThemeContext.Provider value={colors}><ShapeContext.Provider value={shape}><CardContext.Provider value={CARD_SIZES[preferences.cardSize].card}><MotionContext.Provider value={preferences.motion && !reduceMotion}>
     <SafeAreaView style={s.safe}>
       <StatusBar style="dark" />
       <View role="main" aria-label="บัตรคำช่วยสื่อสาร" style={s.container}>
         {!loaded ? <ActivityIndicator size="large" accessibilityLabel="กำลังเปิดบัตรคำ" /> : tab !== 'talk' ?
-          <ScrollView key={tab} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
+          <ScrollView key={tab} onContentSizeChange={measure} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
             {brand}
             {!!error && <Notice>{error}</Notice>}
             {tab === 'today' ? <Today plan={plan} words={custom} onChange={next => update({ plan: next })} speak={speak} cardWidth={layout.cardWidth} timer={timer} onTimer={next => { stop(); setTimer(next); }} />
               : tab === 'activities' ? <Activities words={words} speak={speak} stop={stop} autoSpeak={preferences.autoSpeak} cardWidth={layout.cardWidth} />
               : <Calm speak={speak} cardWidth={layout.cardWidth} />}
           </ScrollView> : summary ?
-          <ScrollView contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
+          <ScrollView onContentSizeChange={measure} contentContainerStyle={[s.scrollContent, { paddingHorizontal: layout.padding }]}>
             {header}
             <View style={s.summary}>
               <Text ref={heading} {...focusable} accessibilityRole="header" aria-level={2} style={s.heading}>นี่คือสิ่งที่ฉันอยากบอก</Text>
@@ -228,7 +232,7 @@ function CommunicationApp() {
             </View>
           </ScrollView> :
           <FlatList ref={list} key={layout.columns} data={cards} numColumns={layout.columns} keyExtractor={word => word.id}
-            contentContainerStyle={[s.grid, { paddingHorizontal: layout.padding }]}
+            onContentSizeChange={measure} contentContainerStyle={[s.grid, { paddingHorizontal: layout.padding }]}
             columnWrapperStyle={layout.columns > 1 ? { gap: 12 } : undefined}
             ListHeaderComponent={header}
             renderItem={({ item, index }) => <FadeIn><WordCard word={item} width={layout.cardWidth} armed={armed === item.id} onPress={() => choose(item)} position={index + 1} /></FadeIn>}
@@ -269,7 +273,7 @@ function CommunicationApp() {
           reset(); deleteMedia(word.imageUri); deleteMedia(word.audioUri);
         }} onChange={next => { stop(); update({ preferences: next }); }} />}
     </SafeAreaView>
-  </MotionContext.Provider></ShapeContext.Provider></ThemeContext.Provider>;
+  </MotionContext.Provider></CardContext.Provider></ShapeContext.Provider></ThemeContext.Provider>;
 }
 const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },

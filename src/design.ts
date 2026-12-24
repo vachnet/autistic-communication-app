@@ -7,14 +7,23 @@ export type PaletteId = keyof typeof PALETTES;
 export type Palette = { [K in keyof typeof PALETTES.sage]: string };
 export const MIN_TOUCH_SIZE = 48;
 
+/** Medium gives a phone two cards per row, small about three, large one. `min` and `max` set the columns; the rest is drawn inside the card. */
+export const CARD_SIZES = {
+  small: { name: 'เล็ก', min: 96, max: 6, card: { picture: 60, label: 18, height: 144, inset: 8 } },
+  medium: { name: 'ปกติ', min: 146, max: 4, card: { picture: 96, label: 23, height: 196, inset: 12 } },
+  large: { name: 'ใหญ่', min: 240, max: 3, card: { picture: 168, label: 32, height: 284, inset: 12 } },
+} as const;
+export type CardSize = keyof typeof CARD_SIZES;
+
 /** Use actual content width, including safe-area insets and text scaling. */
-export function layoutFor(width: number, fontScale = 1, insetLeft = 0, insetRight = 0) {
+export function layoutFor(width: number, fontScale = 1, insetLeft = 0, insetRight = 0, size: CardSize = 'medium') {
   const scale = Number.isFinite(fontScale) ? Math.max(1, fontScale) : 1;
   const available = Math.max(1, Math.min(1100, width - insetLeft - insetRight));
   const padding = available < 360 ? 12 : 20;
   const contentWidth = Math.max(1, available - padding * 2);
-  const minCardWidth = 146 * scale;
-  const columns = Math.max(1, Math.min(4, Math.floor((contentWidth + 12) / (minCardWidth + 12))));
+  const { min, max } = CARD_SIZES[size];
+  const minCardWidth = min * scale;
+  const columns = Math.max(1, Math.min(max, Math.floor((contentWidth + 12) / (minCardWidth + 12))));
   return { padding, contentWidth, columns, cardWidth: (contentWidth - 12 * (columns - 1)) / columns };
 }
 
@@ -32,6 +41,7 @@ export function contrastRatio(a: string, b: string) {
 
 export type Look = 'calm' | 'soft';
 export type Shape = { button: number; card: number; compact: number; chip: number; panel: number; border: number; shadow: object };
+export type CardShape = { picture: number; label: number; height: number; inset: number };
 const SOFT_SHADOW = { shadowColor: '#0B1F1A', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 };
 /**
  * "calm": flat, solid, no shadows (default; least visual noise).

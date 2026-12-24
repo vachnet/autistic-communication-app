@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PALETTES, layoutFor, contrastRatio, MIN_TOUCH_SIZE } from './design.ts';
+import { PALETTES, layoutFor, contrastRatio, MIN_TOUCH_SIZE, type CardSize } from './design.ts';
 
 for (const [id, p] of Object.entries(PALETTES)) {
   test(`${id}: every enabled text/surface pairing meets WCAG AA normal-text contrast`, () => {
@@ -34,6 +34,12 @@ test('responsive card math fits phones, landscape, tablets, split views and larg
       }
     }
   }
+});
+test('card size sets how many fit in a row, and never less than a finger needs', () => {
+  const columns = (width: number, size: CardSize) => layoutFor(width, 1, 0, 0, size).columns;
+  for (const phone of [360, 375, 390, 430]) assert.deepEqual([columns(phone, 'small'), columns(phone, 'medium'), columns(phone, 'large')], [3, 2, 1]);
+  for (const width of [280, 320, 768, 1366]) assert.ok(columns(width, 'small') >= columns(width, 'medium') && columns(width, 'medium') >= columns(width, 'large'));
+  assert.ok(layoutFor(280, 1, 0, 0, 'small').cardWidth > MIN_TOUCH_SIZE);
 });
 test('large text reduces column count and tablet content has bounded line width', () => {
   assert.equal(layoutFor(320, 2).columns, 1);

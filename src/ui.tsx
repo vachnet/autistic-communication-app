@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleS
 import type { Word } from './domain';
 import type { Palette, Shape } from './design';
 import { EMOJI_IMAGES } from './emojiImages';
-import { MotionContext, useShape, useTheme } from './theme';
+import { CardContext, MotionContext, useShape, useTheme } from './theme';
 
 export const focusable = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
 /** After the screen changes, keyboard and screen-reader focus go to its heading, not to nowhere. */
@@ -49,15 +49,16 @@ export function WordCard({ word, armed = false, onPress, chosen = false, compact
   const colors = useTheme();
   const shape = useShape();
   const styles = createStyles(colors, shape);
+  const size = useContext(CardContext);
   const plain = note !== undefined;
   const hint = plain ? note : chosen ? '' : armed ? '✓ แตะอีกครั้ง' : word.audioUri ? '♫ เสียงของฉัน' : '';
   const name = word.label || `บัตรคำรูปภาพ ${position ?? ''}`;
   return <Pressable testID={`${chosen ? 'selected' : 'word'}-${word.id}`} accessibilityRole="button" accessibilityLabel={hint ? `${name} ${hint}` : name}
     accessibilityHint={plain ? undefined : chosen ? 'แตะเพื่อลบคำนี้และเลือกใหม่' : armed ? 'แตะอีกครั้งเพื่อเลือกคำนี้' : 'แตะเพื่อฟังเสียง แล้วแตะอีกครั้งเพื่อเลือก'}
     accessibilityState={{ selected: armed }} aria-pressed={chosen || (plain && !armed) ? undefined : armed} onPress={onPress}
-    style={({ pressed }) => [styles.card, compact && styles.compact, armed && styles.armed, width !== undefined && { width }, pressed && { borderColor: colors.ink }]}>
-    <Picture word={word} size={compact ? 44 : 96} />
-    {!!word.label && <Text style={[styles.label, compact && { fontSize: 17 }]}>{word.label}</Text>}
+    style={({ pressed }) => [styles.card, { minHeight: size.height, padding: size.inset + (armed ? shape.border - 3 : 0) }, armed && styles.armed, compact && styles.compact, width !== undefined && { width }, pressed && { borderColor: colors.ink }]}>
+    <Picture word={word} size={compact ? 44 : Math.min(size.picture, (width ?? Infinity) - 2 * (size.inset + shape.border))} />
+    {!!word.label && <Text style={[styles.label, { fontSize: size.label }, compact && { fontSize: 17 }]}>{word.label}</Text>}
     {/* The line is always there, so the picture does not move when the hint appears. */}
     {!chosen && <Text style={styles.hint}>{hint || ' '}</Text>}
   </Pressable>;
@@ -85,10 +86,10 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   action: { borderWidth: shape.border, borderColor: colors.primary, backgroundColor: colors.primary, borderRadius: shape.button, ...shape.shadow, paddingHorizontal: 22, paddingVertical: 18, minHeight: 60, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
   secondary: { backgroundColor: colors.soft, borderWidth: shape.border, borderColor: colors.line, elevation: 0, shadowOpacity: 0 },
   actionText: { color: colors.onPrimary, fontSize: 19, fontWeight: '700', textAlign: 'center' },
-  card: { minHeight: 196, backgroundColor: colors.surface, borderRadius: shape.card, borderWidth: shape.border, borderColor: colors.line, ...shape.shadow, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 6 },
+  card: { backgroundColor: colors.surface, borderRadius: shape.card, borderWidth: shape.border, borderColor: colors.line, ...shape.shadow, alignItems: 'center', justifyContent: 'center', gap: 6 },
   compact: { minHeight: 96, borderRadius: shape.compact, padding: 6, gap: 4 },
-  armed: { borderWidth: 3, padding: 12 + shape.border - 3, borderColor: colors.primary, backgroundColor: colors.selected },
-  label: { color: colors.ink, fontSize: 23, fontWeight: '700', textAlign: 'center' },
+  armed: { borderWidth: 3, borderColor: colors.primary, backgroundColor: colors.selected },
+  label: { color: colors.ink, fontWeight: '700', textAlign: 'center' },
   hint: { color: colors.primary, fontSize: 15, lineHeight: 24, textAlign: 'center' },
   notice: { backgroundColor: colors.soft, borderRadius: shape.chip === 100 ? 24 : 16, borderWidth: 1, borderColor: colors.line, padding: 14, marginVertical: 8 },
   noticeText: { color: colors.ink, fontSize: 16, lineHeight: 25 },
