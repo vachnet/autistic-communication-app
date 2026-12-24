@@ -122,7 +122,7 @@ test('a saved sentence is spoken again with one tap and can be removed', async (
 test('a day plan is made, moved, followed and restarted', async () => {
   await render(<App />);
   await fireEvent.press(await screen.findByTestId('tab-today'));
-  await fireEvent.press(screen.getByTestId('plan-edit'));
+  await fireEvent(screen.getByTestId('plan-edit'), 'longPress');
   for (const id of ['eat', 'play', 'sleep']) await fireEvent.press(screen.getByTestId(`word-act-${id}`));
   await fireEvent.press(screen.getByRole('button', { name: 'เลื่อน เล่น ขึ้น' }));
   await fireEvent.press(screen.getByRole('button', { name: 'เอา นอน ออก' }));
@@ -131,6 +131,7 @@ test('a day plan is made, moved, followed and restarted', async () => {
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ plan: [{ id: 'act-play', done: true }, { id: 'act-eat', done: false }] }));
   await fireEvent.press(screen.getByTestId('plan-next'));
   expect(screen.getByText('✓ ทำครบแล้ว')).toBeTruthy();
+  await fireEvent(screen.getByTestId('plan-edit'), 'longPress');
   await fireEvent.press(screen.getByTestId('plan-restart'));
   expect(saveData).toHaveBeenLastCalledWith(expect.objectContaining({ plan: [{ id: 'act-play', done: false }, { id: 'act-eat', done: false }] }));
 });

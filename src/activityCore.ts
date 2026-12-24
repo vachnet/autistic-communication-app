@@ -35,6 +35,9 @@ export const GUIDES: Guide[] = [
   guide('change', '🔄', 'แผนเปลี่ยน', true, [['📅', 'วันนี้เรามีแผนไว้แล้ว'], ['🔄', 'บางครั้งแผนก็เปลี่ยน เช่น ฝนตก เลยไปสวนไม่ได้'], ['😢', 'เราอาจเสียใจหรือโกรธ เราบอกผู้ใหญ่ได้'], ['🤲', 'เราช่วยกันเลือกอย่างอื่นทำแทนได้']]),
 ];
 
+/** The steps or story that go with an activity in the day plan. */
+export const guideFor = (activityId: string) => GUIDES.find(g => g.card.id === activityId.replace(/^act-/, 'guide-'));
+
 /** The first thing still to do and the one after it, as positions in the plan. */
 export const nowAndNext = (plan: readonly PlanItem[]) => plan.flatMap((item, i) => item.done ? [] : [i]).slice(0, 2);
 

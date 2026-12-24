@@ -102,3 +102,10 @@ test('deleting a family card removes it everywhere and touches nothing else', ()
   const next = withoutWord({ ...fixture(), usage: { i: 1, 'custom-1': 2 }, hidden: ['cat', 'custom-1'] }, 'custom-1');
   assert.deepEqual(next, { ...fixture(), words: [], usage: { i: 1 }, hidden: ['cat'], plan: [{ id: 'act-eat', done: true }], phrases: [['i', 'sleep']] });
 });
+test('details an adult adds to the day plan are kept, and impossible ones are rejected', () => {
+  const plan = [{ id: 'act-eat', done: false, minutes: 10, note: 'กินกับแม่' }];
+  assert.deepEqual(decodeData(encodeData({ ...fixture(), plan }), resolve).plan, plan);
+  for (const patch of [{ minutes: 0 }, { minutes: 1.5 }, { minutes: 999 }, { note: 5 }, { note: 'ก'.repeat(121) }]) {
+    assert.throws(() => decodeData(JSON.stringify({ ...fixture(), plan: [{ ...plan[0], ...patch }] }), resolve));
+  }
+});

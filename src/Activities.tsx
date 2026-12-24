@@ -49,7 +49,7 @@ function Listen({ words, speak, cardWidth }: Common & { words: Word[] }) {
   </View>;
 }
 
-function Steps({ guide, speak, autoSpeak, onDone }: Pick<Common, 'speak'> & { guide: Guide; autoSpeak: boolean; onDone: () => void }) {
+export function Steps({ guide, speak, autoSpeak, onDone }: Pick<Common, 'speak'> & { guide: Guide; autoSpeak: boolean; onDone: () => void }) {
   const colors = useTheme();
   const [index, setIndex] = useState(0);
   const step = guide.steps[index];
