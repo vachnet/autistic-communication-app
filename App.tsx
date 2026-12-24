@@ -204,7 +204,7 @@ function CommunicationApp() {
         {canFinish(selection) ? <Action testID="finish-sentence" title="♫ พูดเลย" onPress={finish} />
           : <View aria-hidden style={s.reserved}><Action title="♫ พูดเลย" onPress={finish} disabled /></View>}
       </View>
-      <Text accessibilityLiveRegion="polite" style={s.instruction}>{armed ? '✓ แตะรูปเดิมอีกครั้งเพื่อเลือก หรือแตะรูปอื่นเพื่อฟัง' : 'แตะรูปเพื่อฟัง · แตะรูปเดิมอีกครั้งเพื่อเลือก'}</Text>
+      <Text accessibilityLiveRegion="polite" style={s.instruction}>{armed ? '✓ แตะอีกครั้งเพื่อเลือก · แตะรูปอื่นเพื่อฟัง' : 'แตะรูปเพื่อฟัง · แตะรูปเดิมอีกครั้งเพื่อเลือก'}</Text>
     </View>}
   </>;
 
