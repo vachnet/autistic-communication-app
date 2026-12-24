@@ -60,7 +60,7 @@ export function WordCard({ word, armed = false, onPress, chosen = false, compact
     <Picture word={word} size={compact ? 44 : Math.min(size.picture, (width ?? Infinity) - 2 * (size.inset + shape.border))} />
     {!!word.label && <Text style={[styles.label, { fontSize: size.label }, compact && { fontSize: 17 }]}>{word.label}</Text>}
     {/* The line is always there, so the picture does not move when the hint appears. */}
-    {!chosen && <Text style={styles.hint}>{hint || ' '}</Text>}
+    {!chosen && <Text style={[styles.hint, { fontSize: size.hint }]}>{hint || ' '}</Text>}
   </Pressable>;
 }
 export function Notice({ children }: { children: React.ReactNode }) {
@@ -108,7 +108,7 @@ const createStyles = (colors: Palette, shape: Shape) => StyleSheet.create({
   compact: { minHeight: 96, borderRadius: shape.compact, padding: 6, gap: 4 },
   armed: { borderWidth: 3, borderColor: colors.primary, backgroundColor: colors.selected },
   label: { color: colors.ink, fontWeight: '700', textAlign: 'center' },
-  hint: { color: colors.primary, fontSize: 15, lineHeight: 24, textAlign: 'center' },
+  hint: { color: colors.primary, lineHeight: 24, textAlign: 'center' },
   notice: { backgroundColor: colors.soft, borderRadius: shape.chip === 100 ? 24 : 16, borderWidth: 1, borderColor: colors.line, padding: 14, marginVertical: 8 },
   noticeText: { color: colors.ink, fontSize: 16, lineHeight: 25 },
 });
